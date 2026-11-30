@@ -238,6 +238,19 @@ foreach (['disabled', 'not_allowlisted', 'expired_window', 'before_activation', 
         && row($pdo, 'SELECT status FROM webhook_events WHERE id = ?', [$event['id']])['status'] === 'processed');
 }
 
+// Use the same thread so a false handoff cannot silently disable its later replies.
+$case = fixture($pdo, $seal, $now);
+$routing = worker($pdo, $seal, $now, $calls);
+foreach (['Saya tak nak cakap dengan admin. Berapa harga teh?', 'Kalau nak admin panel, pakej mana?', 'Admin, berapa harga?'] as $message) {
+    event($pdo, $seal, $case, $now - 1, $message);
+    check('Staff mentioned in a normal enquiry keeps AI active', $routing->run($case['business'])['sent'] === 1);
+}
+$before = $calls;
+$request = event($pdo, $seal, $case, $now - 1, 'Tolong sambungkan saya dengan staf.');
+check('Direct request after enquiries transfers without an AI or send call', $routing->run($case['business'])['handoff'] === 1
+    && noProviders($before, $calls)
+    && row($pdo, 'SELECT last_error FROM ai_reply_jobs WHERE event_id = ?', [$request['id']])['last_error'] === 'human_requested');
+
 // Recheck mutable controls after the generation call and before any sending claim.
 foreach (['disable', 'knowledge_changed', 'human_pause', 'token_revoked', 'window_elapsed'] as $scenario) {
     $case = fixture($pdo, $seal, $now);
