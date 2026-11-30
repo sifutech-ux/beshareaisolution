@@ -249,7 +249,8 @@ final class AiReplyWorker
                     }
                 }
             }
-            if ($this->followups && (($command['action'] ?? '') === 'cancel' || $this->wantsHuman($body['text']))) {
+            $requestsStaff = $body['type'] === 'text' && AiReplyPolicy::requestsStaff($body['text']);
+            if ($this->followups && (($command['action'] ?? '') === 'cancel' || $requestsStaff)) {
                 $this->cancelFollowups($businessId, $conversationId);
             }
             $reason = $this->gate($context, $body, null);
@@ -262,7 +263,7 @@ final class AiReplyWorker
             if ($reason === null && trim($body['text']) === '') {
                 $reason = 'empty_message';
             }
-            if ($reason === null && $this->wantsHuman($body['text'])) {
+            if ($reason === null && $requestsStaff) {
                 $reason = 'human_requested';
             }
             if ($reason === null) {
@@ -818,11 +819,6 @@ final class AiReplyWorker
     {
         $value = $body['timestamp'] ?? '';
         return is_string($value) && preg_match('/\A[0-9]{10}\z/', $value) === 1 ? (int) $value : 0;
-    }
-
-    private function wantsHuman(string $text): bool
-    {
-        return preg_match('/(?:\b(?:speak|talk|connect)\s+(?:to|with)\s+(?:a\s+)?(?:human|person|agent)\b|\b(?:nak|mahu|ingin|hubungi|panggil|sambung)\s+(?:(?:bercakap|cakap|dengan|kepada)\s+)*(?:admin|staf|staff|manusia|pegawai)\b)/iu', $text) === 1;
     }
 
     private function clock(): int

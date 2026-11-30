@@ -69,7 +69,7 @@ conflict guard; authorization still comes from the session and current membershi
 | One reply | One text message **or** one original image with a caption; no multi-image sequence or additional text message |
 | Captions | Saved caption field: 1,000 UTF-8 bytes; dispatched image caption: at most 1,024 Unicode characters |
 | Payment choice | A selected bank/QR response is assembled from the approved structured fields on the server; a QR is sent as the original uploaded image |
-| Unsupported cases | Unreadable sources use manual text entry; uncertain answers and unsupported inbound media follow the existing human-handoff behavior |
+| Missing facts | For text enquiries, clarify the request or state which fact is unknown and offer a staff check. Transfer when the customer requests or accepts it, or needs a staff-only action such as verifying a payment. Unsupported inbound media still requires staff review. |
 
 Bank fields are excluded from the image-selection catalogue sent to the model.
 Ordinary text replies remain model-generated; deterministic payment rendering applies

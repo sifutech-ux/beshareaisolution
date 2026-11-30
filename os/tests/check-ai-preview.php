@@ -38,6 +38,11 @@ adminAssert($calls[0][2]===$input['history'] && $calls[0][3]['payment_options']=
 $after=adminSql($pdo,'SELECT * FROM ai_reply_settings WHERE business_id=?',[$id])->fetch();
 adminAssert($before===$after,'preview never activates AI or changes real quota/settings');
 adminAssert((int)$pdo->query('SELECT COUNT(*) FROM ai_reply_jobs')->fetchColumn()===0 && (int)$pdo->query('SELECT COUNT(*) FROM webhook_events')->fetchColumn()===0,'preview creates no dispatch jobs or customer events');
+$callsBefore=count($calls);
+$direct=$preview->reply($owner,array_replace($input,['message'=>'Can I speak to an agent, please?']));
+adminAssert($direct['handoff'] && !$direct['sent'] && count($calls)===$callsBefore,'direct staff request in preview uses the live shortcut');
+$declined=$preview->reply($owner,array_replace($input,['message'=>"I don't want to talk to a human. What do you offer?"]));
+adminAssert(!$declined['handoff'] && count($calls)===$callsBefore+1,'declined handoff reaches the contextual reply path');
 $answer=['reply'=>'discard','handoff'=>true];
 adminAssert($preview->reply($owner,$input)['reply']==='','handoff text discarded and customer conversation unaffected');
 $answer=['reply'=>'Invented transfer','handoff'=>false,'asset_id'=>'none','payment'=>'bank'];

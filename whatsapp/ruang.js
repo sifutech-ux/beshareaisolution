@@ -1029,7 +1029,7 @@ function aiSettings(state, embedded = false) {
   const connections = Array.isArray(ai.connections) ? ai.connections : [];
   return `<${tag} class="${embedded ? "kc-section" : "panel"}" ${embedded ? 'id="kc-test"' : ""}>
     <${heading}>${embedded ? '<span class="kc-number">04</span> Kawalan AI Auto Reply' : "Pengetahuan dan AI Auto Reply"}</${heading}>
-    <p>AI menjawab menggunakan pengetahuan yang anda sahkan. Soalan yang memerlukan tindakan atau maklumat tambahan diserahkan kepada manusia.</p>
+    <p>AI menjawab berdasarkan fakta yang anda terbitkan. Jika soalan kurang jelas, AI bertanya dahulu. Jika fakta belum ada, AI boleh menawarkan semakan staf. Staf mengambil alih apabila pelanggan memintanya, bersetuju dengan tawaran itu atau memerlukan tindakan seperti pengesahan bayaran.</p>
     <p><strong>AI Auto Reply ${status}</strong> · Penggunaan hari ini: ${esc(ai.quota_used || 0)} / ${esc(ai.daily_limit || 20)} cubaan jawapan.</p>
     ${ai.enabled && !active && ai.deployment_ready ? '<p class="kc-notice">Pemilik semasa perlu menyemak pengetahuan dan meluluskan pilihan penerima sebelum balasan diteruskan.</p>' : ""}
     ${ai.controls_configured === true ? `<p class="muted">Penerima tersimpan: ${ai.audience_mode === "all" ? "semua pelanggan yang menghubungi nombor perniagaan" : "nombor ujian yang disenaraikan"}.</p>` : ""}

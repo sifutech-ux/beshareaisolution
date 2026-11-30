@@ -6,6 +6,18 @@ namespace BesharOs;
 /** Shared eligibility and recipient rules; callers retain tenant and connection checks. */
 final class AiReplyPolicy
 {
+    /** Only shortcut standalone, affirmative requests. The model handles longer messages in context. */
+    public static function requestsStaff(string $text): bool
+    {
+        $contact = '(?:bercakap|cakap|berbual|hubungi|panggil|sambung(?:kan)?)\s+(?:saya\s+)?(?:(?:dengan|kepada)\s+)?';
+        $want = '(?:nak|mahu|ingin|minta)\s+';
+        $malay = '(?:boleh(?:kah)?\s+)?(?:saya\s+)?(?:' . $want . '(?:' . $contact . ')?|(?:tolong\s+)?' . $contact . ')'
+            . '(?:admin|staf|staff|manusia|pegawai|ejen)';
+        $english = '(?:(?:can|could|may)\s+i\s+|i\s+(?:want|need)\s+to\s+|please\s+)?'
+            . '(?:speak|talk|connect(?:\s+me)?)\s+(?:to|with)\s+(?:(?:a|an|the)\s+)?(?:human|person|agent|staff|admin)';
+        return preg_match('~\A(?:' . $malay . '|' . $english . ')(?:[,\s]+(?:please|ya|sekejap))?[.!?\s]*\z~iu', trim($text)) === 1;
+    }
+
     public static function allBusinesses(array $config): bool
     {
         return ($config['ai_customer_rollout'] ?? '') === 'all';

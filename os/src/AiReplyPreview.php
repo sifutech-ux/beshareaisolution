@@ -35,6 +35,9 @@ final class AiReplyPreview
         }
         if ($bytes > 12000) { throw new AuthException('Sejarah ujian terlalu panjang. Mulakan ujian baharu.', 400); }
         if (!$this->rates->consume('ai-preview|'.$actor['user_id'])) { throw new AuthException('Had 12 ujian dalam 15 minit dicapai. Cuba lagi kemudian.', 429); }
+        if (AiReplyPolicy::requestsStaff($message)) {
+            return ['revision'=>$context['revision'],'handoff'=>true,'reply'=>'','attachment'=>false,'sent'=>false];
+        }
         $command = WhatsAppFollowUp::command($message,time());
         if ($command !== null) {
             $example = match($command['action']) {
