@@ -99,13 +99,19 @@ final class GeminiTransport
             $catalogInstruction = '';
             if ($catalog !== []) {
                 $schema = &$generation['responseSchema'];
-                $schema['properties']['asset_id'] = ['type' => 'STRING', 'enum' => $assetIds];
+                $schema['properties']['asset_id'] = ['type' => 'STRING', 'enum' => $assetIds,
+                    'description' => 'Select none for text, clarifying questions and offers to ask staff. An image replaces the reply with its saved caption.'];
                 $schema['properties']['payment'] = ['type' => 'STRING', 'enum' => $paymentOptions];
                 $schema['required'] = $schema['propertyOrdering'] = ['reply', 'handoff', 'asset_id', 'payment'];
                 unset($schema);
                 $catalogInstruction = ' The response must additionally include asset_id and payment strings. '
-                    . 'Use asset_id none for ordinary text. You may select one approved image ID only '
-                    . 'when it is relevant to the customer request and its when_to_send description. '
+                    . 'Decide the answer to the latest question first. Use asset_id none for ordinary text. '
+                    . 'If you need to clarify, describe a missing fact, or offer a staff check, return the actual '
+                    . 'question or offer in reply with asset_id none and payment none. For example, an unpublished '
+                    . 'custom price calls for a text response even if a promotional image mentions the product. '
+                    . 'Select one approved image when the customer asks to see it, or its when_to_send condition '
+                    . 'fits and the image with its saved caption fully answers this turn by itself. A shared topic '
+                    . 'or a general website caption is insufficient for a specific factual question. '
                     . 'Never invent an image ID or URL. An image is sent as one message with a caption, '
                     . 'not as an extra message. Its owner-provided caption is used verbatim if nonempty; '
                     . 'otherwise your reply becomes the caption and must fit 1024 Unicode characters. '
