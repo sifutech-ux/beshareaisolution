@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace BesharOs;
 
 require_once __DIR__ . '/WhatsAppDeliveryError.php';
+require_once __DIR__ . '/ReceiptEvidence.php';
 require_once __DIR__ . '/WhatsAppFollowUp.php';
 
 /**
@@ -179,6 +180,15 @@ final class WhatsAppTextSender
             return $this->failed(true, 'response_uncertain');
         }
         return ['sent' => true, 'message_id' => $messageId, 'ambiguous' => false, 'error' => null];
+    }
+
+    public function receiptReport(#[\SensitiveParameter] string $token,string $phoneId,string $to,string $report): array
+    {
+        if ($this->recipient($to)!==$to || preg_match('/^\d{5,32}$/D',$phoneId)!==1 || preg_match('/^[A-Za-z0-9._~+\/|:=-]{16,4096}$/D',$token)!==1
+            || trim($report)==='' || strlen($report)>900) { return $this->failed(false,'invalid_template'); }
+        $body=['messaging_product'=>'whatsapp','to'=>$to,'type'=>'template','template'=>['name'=>ReceiptEvidence::TEMPLATE,
+            'language'=>['code'=>'ms'],'components'=>[['type'=>'body','parameters'=>[['type'=>'text','text'=>$report]]]]]];
+        return $this->postMessage($token,$phoneId,$to,json_encode($body,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE));
     }
 
     private function recipient(string $value): ?string

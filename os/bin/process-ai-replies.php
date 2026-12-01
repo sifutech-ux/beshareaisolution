@@ -99,10 +99,21 @@ try {
     }
     $graph = !empty($config['app_secret']) && BESHARE_META_APP_ID !== ''
         ? new \BesharOs\MetaGraph(BESHARE_META_APP_ID,$config['app_secret'],BESHARE_META_GRAPH) : null;
+    $hasReceipts = \BesharOs\ReceiptReview::installed($pdo);
+    if ($all && !$hasReceipts) {
+        try {
+            require_once dirname(__DIR__).'/src/SqlScript.php';
+            $ddl = file_get_contents(dirname(__DIR__).'/migrations/0011_receipt_review.up.sql');
+            foreach (\BesharOs\SqlScript::statements($ddl) as $statement) { $pdo->exec($statement); }
+            $hasReceipts = \BesharOs\ReceiptReview::installed($pdo);
+        } catch (Throwable) { fwrite(STDERR,"Skema semakan resit belum tersedia. Semak migrasi 0011.\n"); }
+    }
+    $receipts = $hasReceipts ? new \BesharOs\ReceiptReview($pdo,$seal) : null;
+    $dispatchReceipts = $receipts ? new \BesharOs\ReceiptDispatch($receipts,BESHARE_META_GRAPH,$sender,null,$graph) : null;
     $worker = new AiReplyWorker($pdo, $seal, [$generator, 'reply'], [$sender, 'send'], null,
-        new KnowledgeCentre($pdo, $seal), $rollout, $followups, $graph ? [$graph, 'followUpTemplate'] : null);
+        new KnowledgeCentre($pdo, $seal), $rollout, $followups, $graph ? [$graph, 'followUpTemplate'] : null,$receipts,$dispatchReceipts);
     $result = $all
-        ? (new AiReplyDispatcher($pdo,$followups))->run([$worker, 'run'], $businessLimit, $limit, 58.0, true)
+        ? (new AiReplyDispatcher($pdo,$followups,$hasReceipts))->run([$worker, 'run'], $businessLimit, $limit, 58.0, true)
         : $worker->run($businessId, $limit);
     // Aggregate counters only. Tokens, prompts and message bodies never leave the host.
     fwrite(STDOUT, json_encode($result, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");

@@ -8,6 +8,8 @@ use PDOException;
 
 require_once __DIR__ . '/WhatsAppDeliveryError.php';
 
+require_once __DIR__.'/ReceiptEvidence.php';
+
 final class WhatsAppWebhook
 {
     public function __construct(private PDO $pdo, private TokenSeal $seal)
@@ -152,7 +154,7 @@ final class WhatsAppWebhook
                                 'type' => $this->label((string) ($message['type'] ?? ''), 32),
                                 'text' => $this->textOf($message),
                                 'name' => $names[$from] ?? '',
-                            ],
+                            ] + ReceiptEvidence::fields($message),
                         ];
                     }
                     foreach (is_array($value['statuses'] ?? null) ? $value['statuses'] : [] as $status) {
