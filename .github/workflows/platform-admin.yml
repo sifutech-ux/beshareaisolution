@@ -2,6 +2,15 @@ name: Platform administration boundaries
 on:
   pull_request:
     paths:
+      - 'os/src/Receipt*.php'
+      - 'os/src/WhatsAppWebhook.php'
+      - 'os/src/WhatsAppTextSender.php'
+      - 'os/src/MetaGraph.php'
+      - 'os/src/AiReplyDispatcher.php'
+      - 'os/bin/process-ai-replies.php'
+      - 'os/migrations/0011_receipt_review.up.sql'
+      - 'os/tests/check-payment-receipts.php'
+      - 'whatsapp/akaun/resit.php'
       - 'os/src/Platform*.php'
       - 'os/src/AiReplyPreview.php'
       - 'os/src/KnowledgeCentre.php'
@@ -88,3 +97,7 @@ jobs:
         run: node os/tests/check-password-recovery-ui.mjs
       - name: Owner-only AI preview, active knowledge and no dispatch side effects
         run: php os/tests/check-ai-preview.php
+      - name: Receipt capture, merchant review and notification isolation
+        run: |
+          php -l whatsapp/akaun/resit.php
+          php os/tests/check-payment-receipts.php

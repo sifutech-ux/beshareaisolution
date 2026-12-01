@@ -8,6 +8,7 @@ use PDO;
 use Throwable;
 
 require_once __DIR__ . '/KnowledgeReply.php';
+require_once __DIR__ . '/ReceiptDispatch.php';
 require_once __DIR__ . '/WhatsAppFollowUp.php';
 require_once __DIR__ . '/PlatformAccess.php';
 require_once __DIR__ . '/AiReplyPolicy.php';
@@ -39,7 +40,9 @@ final class AiReplyWorker
         private ?KnowledgeCentre $knowledgeCentre = null,
         private bool $allCustomerReplies = false,
         private bool $followups = false,
-        ?callable $templateStatus = null
+        ?callable $templateStatus = null,
+        private ?ReceiptReview $receipts = null,
+        private ?ReceiptDispatch $receiptDispatch = null
     ) {
         $this->templateStatus = $templateStatus === null ? null : Closure::fromCallable($templateStatus);
         $this->generate = Closure::fromCallable($generate);
@@ -118,6 +121,9 @@ final class AiReplyWorker
                 }
                 $outcome = $this->dispatch($businessId, (int) $id, $claim['body'], $plan);
                 $counts[$outcome]++;
+            }
+            if ($this->receiptDispatch && ($deadline === null || microtime(true) < $deadline)) {
+                $this->receiptDispatch->run($businessId,$deadline);
             }
             if ($this->followups && ($deadline === null || microtime(true) < $deadline)) {
                 $this->sendDueFollowups($businessId, $limit, $deadline);
@@ -254,10 +260,44 @@ final class AiReplyWorker
                 $this->cancelFollowups($businessId, $conversationId);
             }
             $reason = $this->gate($context, $body, null);
+            $receiptAnswer = null;
+            $captured = false;
+            if ($this->receipts) {
+                if ($this->receipts->staffMessage($businessId,$connectionId,$body)) {
+                    $reason = 'report_recipient';
+                } elseif ($reason === null || $reason === 'conversation_human') {
+                    // A human-controlled chat may queue evidence, but cannot emit an automated acknowledgement.
+                    $eligibility = $context;
+                    $eligibility['conversation']['mode'] = 'ai';
+                    if ($this->gate($eligibility,$body,null) === null) {
+                        $captured = $this->receipts->capture($businessId,$connectionId,$conversationId,$eventId,$body);
+                        if ($captured) {
+                            $receiptAnswer = 'Terima kasih, resit dah diterima. Kedai akan semak bayaran anda.';
+                        } elseif ($reason === null && !empty($this->receipts->settings($businessId)['enabled'])) {
+                            if (isset($body['purchase'])) {
+                                $receiptAnswer = 'Pesanan anda dicatat. Jika sudah membuat bayaran, hantar resit dengan kapsyen “resit bayaran”.';
+                            } elseif ($body['type'] === 'text' && ReceiptEvidence::claimsPayment($body['text'])
+                                && !preg_match('/sahkan|semak|verify|confirm/iu',$body['text'])) {
+                                $receiptAnswer = 'Untuk semakan bayaran, hantar gambar atau PDF resit dengan kapsyen “resit bayaran”.';
+                            }
+                        }
+                    }
+                }
+            }
+            if (isset($body['proof']) || $reason==='report_recipient') {
+                $sanitized = $body;
+                unset($sanitized['proof']);
+                if ($captured) { $sanitized['receipt_received']=true; }
+                if ($reason==='report_recipient') { $sanitized['text']='Mesej penerima laporan.'; }
+                $archive = $this->seal->seal(json_encode($sanitized, JSON_THROW_ON_ERROR), 200000);
+                $this->execute("UPDATE ai_messages SET body_ciphertext=?,body_nonce=?,body_tag=?,body_key_version=?
+                    WHERE business_id=? AND source_event_id=? AND direction='in'",
+                    [$archive['ciphertext'],$archive['nonce'],$archive['tag'],$archive['version'],$businessId,$eventId]);
+            }
             $knowledge = '';
             $history = [];
             $runtime = [];
-            if ($reason === null && $body['type'] !== 'text') {
+            if ($reason === null && $body['type'] !== 'text' && $receiptAnswer === null) {
                 $reason = 'unsupported_message';
             }
             if ($reason === null && trim($body['text']) === '') {
@@ -280,7 +320,7 @@ final class AiReplyWorker
                     $reason = 'knowledge_or_history_unreadable';
                 }
             }
-            $followupAnswer = null;
+            $followupAnswer = $receiptAnswer === null ? null : ['reply'=>$receiptAnswer,'handoff'=>false];
             $due = null;
             $offer = null;
             if ($reason === null && $command !== null) {
@@ -319,7 +359,7 @@ final class AiReplyWorker
             }
             $human = $reason !== null && !in_array($reason, [
                 'disabled', 'not_allowlisted', 'before_activation', 'expired_window', 'inactive_connection',
-                'inactive_business', 'conversation_human', 'wrong_connection',
+                'inactive_business', 'conversation_human', 'wrong_connection', 'report_recipient',
             ], true);
             $status = $reason === null ? 'generating' : ($human ? 'handoff' : 'skipped');
             $revision = max(1, (int) ($context['settings']['knowledge_revision'] ?? 1));

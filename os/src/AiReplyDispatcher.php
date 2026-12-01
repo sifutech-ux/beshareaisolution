@@ -11,7 +11,7 @@ final class AiReplyDispatcher
 {
     private const LOCK = 'beshare_ai_dispatch_all';
 
-    public function __construct(private PDO $pdo, private bool $followups = false) {}
+    public function __construct(private PDO $pdo, private bool $followups = false, private bool $receipts = false) {}
 
     /** Read-only: no lease, cursor update, queue claim, or provider call. */
     public function inspect(int $businessLimit = 20): array
@@ -100,7 +100,12 @@ final class AiReplyDispatcher
     private function eligible(): string
     {
         return self::ELIGIBLE . ($this->followups ? " OR EXISTS (SELECT 1 FROM ai_followups f
-            WHERE f.business_id=b.id AND f.status='scheduled' AND f.due_at<=UTC_TIMESTAMP())" : '');
+            WHERE f.business_id=b.id AND f.status='scheduled' AND f.due_at<=UTC_TIMESTAMP())" : '') . ($this->receipts ? " OR EXISTS (
+            SELECT 1 FROM receipt_settings rs WHERE rs.business_id=b.id AND rs.enabled=1 AND b.status='active' AND (
+            EXISTS (SELECT 1 FROM receipt_notices n WHERE n.business_id=b.id AND (n.state='pending' OR (n.state='sending' AND n.changed_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 5 MINUTE))))
+            OR EXISTS (SELECT 1 FROM payment_receipts r WHERE r.business_id=b.id AND r.media_state='waiting' AND r.retry_at<=UTC_TIMESTAMP())
+            OR EXISTS (SELECT 1 FROM receipt_routes rr WHERE rr.business_id=b.id AND rr.user_id=b.owner_user_id AND rr.verified_at IS NOT NULL
+                AND rr.daily=1 AND HOUR(DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR))>=9 AND (rr.digest_day IS NULL OR rr.digest_day<DATE(DATE_SUB(UTC_TIMESTAMP(),INTERVAL 16 HOUR))))))" : '');
     }
 
     private function candidates(int $cursor, int $limit): array

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace BesharOs;
 
 require_once __DIR__ . '/WhatsAppFollowUp.php';
+require_once __DIR__ . '/ReceiptEvidence.php';
 
 interface MetaTransport
 {
@@ -319,7 +320,25 @@ final class MetaGraph
         return isset($new['id']) ? (string)($new['status'] ?? 'PENDING') : 'UNKNOWN';
     }
 
-    /** @return array<string,mixed> */
+    /** Look up the exact reporting template. Only an explicit owner action may submit it. */
+    public function receiptTemplate(string $token,string $waba,bool $create=false): string
+    {
+        $this->assertId($waba);
+        $path=$waba.'/message_templates';
+        $list=$this->request('GET',$path,$this->bearer($token),'',['name'=>ReceiptEvidence::TEMPLATE,'fields'=>'name,language,status,category,components']);
+        if (!is_array($list['data'] ?? null)) { throw new MetaCallException('template_read',502); }
+        foreach ($list['data'] as $item) {
+            if (($item['name'] ?? '')!==ReceiptEvidence::TEMPLATE || ($item['language'] ?? '')!=='ms') { continue; }
+            if (($item['category'] ?? '')!=='UTILITY' || count($item['components'] ?? [])!==1 || ($item['components'][0]['type'] ?? '')!=='BODY' || ($item['components'][0]['text'] ?? '')!==ReceiptEvidence::TEMPLATE_BODY) { return 'MISMATCH'; }
+            return (string)($item['status'] ?? 'UNKNOWN');
+        }
+        if (!$create) { return 'ABSENT'; }
+        $body=['name'=>ReceiptEvidence::TEMPLATE,'language'=>'ms','category'=>'UTILITY','components'=>[
+            ['type'=>'BODY','text'=>ReceiptEvidence::TEMPLATE_BODY,'example'=>['body_text'=>[['Resit 105 menunggu semakan']]]]]];
+        $new=$this->request('POST',$path,$this->bearer($token)+['content-type'=>'application/json'],json_encode($body,JSON_THROW_ON_ERROR));
+        return (string)($new['status'] ?? 'PENDING');
+    }
+
     public function smbAppData(string $token, string $phoneId, string $syncType): array
     {
         if (!$this->transport instanceof MetaTransport) {
