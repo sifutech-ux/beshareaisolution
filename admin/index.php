@@ -82,6 +82,8 @@ if ($admin && !empty($admin['nama'])) {
   <link rel="stylesheet" href="../styles.css">
   <link rel="stylesheet" href="../whatsapp/landing.css">
   <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="../assets/auth-controls.css?v=20261201">
+  <script src="../assets/auth-controls.js?v=20261201" defer></script>
 </head>
 <body>
   <div class="bg-glow" aria-hidden="true"></div>
@@ -103,9 +105,10 @@ if ($admin && !empty($admin['nama'])) {
           <option value="ceo">CEO</option>
         </select>
       </label>
-      <label for="kata_laluan">Kata laluan
-        <input id="kata_laluan" name="kata_laluan" type="password" autocomplete="current-password" required>
-      </label>
+      <div class="bs-auth-field">
+        <label id="kata-laluan-label" for="kata_laluan">Kata laluan</label>
+        <bs-password><input id="kata_laluan" name="kata_laluan" type="password" autocomplete="current-password" required></bs-password>
+      </div>
       <button class="btn" type="submit">Masuk</button>
     </form>
   </main>

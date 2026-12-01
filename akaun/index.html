@@ -11,7 +11,9 @@
     <link rel="stylesheet" href="akaun.css?v=20260930" />
     <link rel="stylesheet" href="../assets/aurora-app.css?v=20261125-1" />
     <link rel="stylesheet" href="../assets/brand.css?v=20261127-aurora-v2" />
-  </head>
+    <link rel="stylesheet" href="../assets/auth-controls.css?v=20261201">
+  <script src="../assets/auth-controls.js?v=20261201" defer></script>
+</head>
   <body data-aurora="account">
     <div class="bg-glow" aria-hidden="true"></div>
     <header class="nasihat-atas">
@@ -21,7 +23,7 @@
       </a>
     </header>
     <main class="akaun">
-      <p class="akaun__kembali"><a id="akaun-kembali" href="../">Gerbang</a></p>
+      <p class="akaun__kembali"><a class="bs-auth-action" id="akaun-kembali" href="../">Kembali ke laman utama</a></p>
       <h1 id="akaun-tajuk">Akaun Business Copilot</h1>
       <p id="akaun-penerangan" class="akaun__ayat">Masuk atau daftar untuk terus ke Business Copilot. Akaun ini juga boleh digunakan untuk BeShare AI Marketing.</p>
 
@@ -40,18 +42,20 @@
           E-mel
           <input id="email" name="email" type="email" autocomplete="username" required maxlength="120" />
         </label>
-        <label>
-          Kata laluan
-          <input id="password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="72" />
-        </label>
-        <a href="pulih.html">Lupa kata laluan?</a>
+        <div class="bs-auth-field">
+          <label id="password-label" for="password">Kata laluan</label>
+          <bs-password><input id="password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="72" /></bs-password>
+        </div>
         <p id="ralat" class="ralat" hidden></p>
-        <button type="submit" id="hantar">Masuk</button>
+        <button type="submit" id="hantar">Log masuk</button>
+        <div id="pilihan-pemulihan" class="bs-auth-actions">
+          <a class="bs-auth-action" id="akaun-pulih" href="pulih.html">Pulihkan kata laluan</a>
+        </div>
       </form>
     </main>
     <script src="../stor-draf.js?v=20261012d" defer></script>
     <script src="../akaun-asal.js?v=20261018vpsproduction" defer></script>
     <script src="kembali.js?v=20261117marketing1" defer></script>
-    <script src="akaun.js?v=20261127-aurora-v2" defer></script>
+    <script src="akaun.js?v=20261201-password" defer></script>
   </body>
 </html>

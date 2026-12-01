@@ -3,15 +3,23 @@
 <link rel="icon" type="image/svg+xml" href="../assets/brand/aurora-v2/beshare-ai-solution-favicon.svg" />
     <link rel="apple-touch-icon" href="../assets/brand/aurora-v2/beshare-ai-solution-apple-touch-icon.png" />
 <link rel="stylesheet" href="../assets/brand.css?v=20261127-aurora-v2" />
+  <link rel="stylesheet" href="../assets/auth-controls.css?v=20261201">
+  <script src="../assets/auth-controls.js?v=20261201" defer></script>
 </head>
 <body data-aurora="account"><header class="nasihat-atas"><a class="brand bs-brand" href="../" aria-label="BeShare AI Solution — laman utama" data-brand-surface="dark">
         <img class="bs-brand__logo bs-brand__logo--dark" src="../assets/brand/aurora-v2/beshare-ai-solution-logo-dark.svg" width="734" height="219" alt="" aria-hidden="true" />
         <img class="bs-brand__logo bs-brand__logo--light" src="../assets/brand/aurora-v2/beshare-ai-solution-logo-light.svg" width="734" height="219" alt="" aria-hidden="true" />
-      </a></header><main class="akaun"><p><a href="./">Kembali ke akaun</a></p><h1>Pulihkan kata laluan</h1>
+      </a></header><main class="akaun"><p><a id="kembali-masuk" class="bs-auth-action" href="./">Kembali ke log masuk</a></p><h1>Pulihkan kata laluan</h1>
 <p>Akaun Business Copilot dan AI Marketing menggunakan kata laluan yang sama.</p>
 <form class="kad" id="recovery"><label id="mail-label">E-mel akaun<input id="mail" type="email" autocomplete="email" maxlength="120" required></label>
-<label id="new-label" hidden>Kata laluan baharu<input id="new-password" type="password" autocomplete="new-password" minlength="8" maxlength="72"></label>
-<label id="confirm-label" hidden>Ulang kata laluan baharu<input id="confirmation" type="password" autocomplete="new-password" maxlength="72"></label>
+<div id="new-label" class="bs-auth-field" hidden>
+  <label id="new-password-label" for="new-password">Kata laluan baharu</label>
+  <bs-password><input id="new-password" type="password" autocomplete="new-password" minlength="8" maxlength="72"></bs-password>
+</div>
+<div id="confirm-label" class="bs-auth-field" hidden>
+  <label id="confirmation-label" for="confirmation">Ulang kata laluan baharu</label>
+  <bs-password><input id="confirmation" type="password" autocomplete="new-password" maxlength="72"></bs-password>
+</div>
 <button type="submit" id="send">Hantar pautan pemulihan</button><p id="feedback" role="status"></p></form>
-<p>Pengguna WhatsApp AI OS boleh <a href="../whatsapp/ruang.html#lupa">pulihkan akaun AI OS di sini</a>.</p></main>
-<script src="../akaun-asal.js" defer></script><script src="pulih.js" defer></script></body></html>
+<p><a class="bs-auth-action" href="../whatsapp/ruang.html#lupa">Pulihkan akaun WhatsApp AI OS</a></p></main>
+<script src="../akaun-asal.js" defer></script><script src="pulih.js?v=20261201-password" defer></script></body></html>

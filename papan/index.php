@@ -44,6 +44,8 @@ if (is_int($id) || (is_string($id) && ctype_digit($id))) {
   <link rel="stylesheet" href="../whatsapp/landing.css">
   <link rel="stylesheet" href="../whatsapp-api/api.css">
   <link rel="stylesheet" href="../admin/admin.css">
+  <link rel="stylesheet" href="../assets/auth-controls.css?v=20261201">
+  <script src="../assets/auth-controls.js?v=20261201" defer></script>
 </head>
 <body>
   <div class="bg-glow" aria-hidden="true"></div>
@@ -57,9 +59,10 @@ if (is_int($id) || (is_string($id) && ctype_digit($id))) {
       <?php if ($kilat): ?>
         <p class="ralat"><?= e((string) $kilat['teks']) ?></p>
       <?php endif; ?>
-      <label for="kunci_api">Kunci API
-        <textarea id="kunci_api" name="kunci_api" rows="2" required autocomplete="off"></textarea>
-      </label>
+      <div class="bs-auth-field">
+        <label id="kunci-api-label" for="kunci_api">Kunci API</label>
+        <bs-password data-secret-name="kunci API"><input id="kunci_api" name="kunci_api" type="password" required autocomplete="off"></bs-password>
+      </div>
       <button class="btn" type="submit">Masuk</button>
     </form>
   </main>

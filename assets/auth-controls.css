@@ -1,0 +1,96 @@
+.bs-auth-field {
+  display: grid;
+  gap: .4rem;
+  min-width: 0;
+}
+
+/* Keep the browser's password manager inside the input and the toggle in its own column. */
+bs-password {
+  display: flex;
+  align-items: stretch;
+  gap: .4rem;
+  min-width: 0;
+}
+
+bs-password > input {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+bs-password > input::-ms-reveal {
+  display: none;
+}
+
+bs-password > button.bs-password-toggle,
+a.bs-auth-action {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  padding: .55rem .85rem;
+  border: 1px solid var(--auth-border, #526370);
+  border-radius: .7rem;
+  background: var(--auth-surface, #20303a);
+  color: var(--auth-ink, #e5f5ef);
+  font-family: inherit;
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+bs-password > button.bs-password-toggle {
+  flex: 0 0 5.5rem;
+}
+
+.bs-auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+  margin-block: .25rem;
+}
+
+.os-auth-card .bs-auth-actions {
+  margin-block: 1rem 1.25rem;
+}
+
+.bs-auth-actions a {
+  flex: 1 1 9rem;
+}
+
+.bs-auth-field[hidden],
+.bs-auth-actions[hidden],
+a.bs-auth-action[hidden],
+.akaun #recovery [hidden],
+.akaun .utama[hidden] {
+  display: none;
+}
+
+html[data-theme="cerah"] .os-app {
+  --auth-border: #829797;
+  --auth-surface: #e9f2ef;
+  --auth-ink: #17423a;
+}
+
+/* The selected account mode has a filled surface across the whole button. */
+body[data-aurora="account"] .akaun .mod button.hidup {
+  color: #f4fffc;
+  background: linear-gradient(110deg, #25564c, #303c4a 65%, #44384e);
+  border: 1px solid #79a89a;
+}
+
+@media (hover: hover) {
+  bs-password > button.bs-password-toggle:hover,
+  a.bs-auth-action:hover {
+    border-color: currentColor;
+    color: var(--auth-ink, #e5f5ef);
+  }
+}
+
+bs-password > button:focus-visible,
+a.bs-auth-action:focus-visible {
+  outline: 3px solid var(--auth-focus, #67c9a9);
+  outline-offset: 2px;
+}

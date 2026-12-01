@@ -15,7 +15,8 @@ try {
         && $recipient->consume('shared-reset-email|'.$email)) {
         $reply = AccountBridge::call(['operation'=>'recover','email'=>$email]);
         if (($reply['email']??null) === $email && preg_match('/\A[a-f0-9]{64}\z/', $reply['token']??'')) {
-            $url = 'https://beshareaisolution.com/akaun/pulih.html#'.$reply['token'];
+            $page = ($data['selepas'] ?? '') === 'marketing' ? 'pulih.html?selepas=marketing' : 'pulih.html';
+            $url = 'https://beshareaisolution.com/akaun/'.$page.'#'.$reply['token'];
             if (!mail($email,'Tetapkan semula kata laluan BeShare', "Buka pautan ini dalam masa 30 minit untuk memilih kata laluan baharu.\r\n\r\n".$url."\r\n\r\nAbaikan e-mel ini jika anda tidak meminta pautan.", ['From'=>'BeShare <noreply@beshareaisolution.com>'])) {
                 error_log('BeShare recovery mail transport unavailable');
             }

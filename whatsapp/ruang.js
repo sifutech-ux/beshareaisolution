@@ -338,7 +338,7 @@ function route() {
     return;
   }
   if (hash === "daftar" || hash === "masuk" || hash === "lupa" || hash === "pulih") root.innerHTML = authView(hash, state);
-  else if (hash === "sahkan") root.innerHTML = `<main class="page"><section class="panel" style="max-width:560px;margin:2rem auto;"><h1>Pengesahan e-mel</h1><p class="muted">Pengesahan e-mel tidak digunakan. Tiada e-mel dihantar.</p><p><a href="#masuk">Masuk</a></p></section></main>`;
+  else if (hash === "sahkan") root.innerHTML = `<main class="page"><section class="panel" style="max-width:560px;margin:2rem auto;"><h1>Pengesahan e-mel</h1><p class="muted">Pengesahan e-mel tidak digunakan. Tiada e-mel dihantar.</p><p><a class="bs-auth-action" href="#masuk">Log masuk</a></p></section></main>`;
   else if (state && state.business.accessStatus === "pending") root.innerHTML = shell(state, "papan", '<article class="panel"><h1>Aktifkan BeShare AI OS</h1><p>Hubungi pasukan BeShare untuk ujian WhatsApp berpandu. Bayaran bermula selepas ujian berjaya. Jika sudah membayar, kami akan semak invois dan aktifkan ruang ini.</p><a class="btn" href="https://wa.me/60175457957">Hubungi BeShare</a></article>');
   else if (state && state.business.accessStatus === "suspended") root.innerHTML = shell(state, "papan", '<article class="panel"><h1>Akses perniagaan digantung</h1><p>Hubungi pemilik sistem BeShare untuk bantuan. Anda masih boleh memilih ruang perniagaan lain atau keluar daripada akaun.</p></article>');
   else if (hash === "mula") root.innerHTML = shell(state, "papan", board(state));
@@ -440,18 +440,34 @@ function connectionCards(state) {
   ).join('')}</div>`;
 }
 
+function passwordField(name, label, autocomplete) {
+  const id = `os-${name}`;
+  const hint = name === "password" && autocomplete === "new-password" ? ' placeholder="Sekurang-kurangnya 10 aksara"' : "";
+  return `<div class="field bs-auth-field">
+    <label id="${id}-label" for="${id}">${label}</label>
+    <bs-password><input id="${id}" name="${name}" type="password" required minlength="10" maxlength="72" autocomplete="${autocomplete}"${hint}></bs-password>
+  </div>`;
+}
+
 function authView(kind) {
   const title = { daftar: "Cipta ruang perniagaan.", masuk: "Selamat kembali.", lupa: "Lupa kata laluan?", pulih: "Kata laluan baharu." }[kind];
   const subtitle = { daftar: "Mulakan dengan akaun anda dan nama perniagaan.", masuk: "Masuk untuk mengurus pelanggan dan pembantu AI anda.", lupa: "Kami akan hantarkan pautan untuk anda menetapkan semula kata laluan.", pulih: "Pilih kata laluan 10 hingga 72 aksara yang hanya anda tahu." }[kind];
-  const extra = kind === "daftar" ? `<label class="field">Sahkan kata laluan<input name="password2" type="password" required minlength="10" autocomplete="new-password"></label>` : "";
+  const confirmPassword = passwordField("password2", "Sahkan kata laluan", "new-password");
   const nameField = kind === "daftar" ? `<label class="field">Nama<input name="name" required autocomplete="name" placeholder="Nama anda"></label><label class="field">Nama perniagaan<input name="business" required autocomplete="organization" placeholder="Nama perniagaan anda"></label>` : "";
-  const fields = kind === "pulih" ? `<label class="field">Kata laluan baharu<input name="password" type="password" required minlength="10" maxlength="72" autocomplete="new-password"></label><label class="field">Sahkan kata laluan baharu<input name="password2" type="password" required minlength="10" maxlength="72" autocomplete="new-password"></label>` : kind === "lupa" ? `<label class="field">E-mel<input name="email" type="email" required autocomplete="username" placeholder="nama@perniagaan.com"></label>`
-    : `${nameField}<label class="field">E-mel<input name="email" type="email" required placeholder="nama@perniagaan.com" autocomplete="username"></label><label class="field">Kata laluan<input name="password" type="password" required minlength="10" maxlength="72" placeholder="Sekurang-kurangnya 10 aksara" autocomplete="${kind === "daftar" ? "new-password" : "current-password"}"></label>${extra}`;
+  const emailField = '<label class="field">E-mel<input name="email" type="email" required autocomplete="username" placeholder="nama@perniagaan.com"></label>';
+  let fields = emailField;
+  if (kind === "daftar") fields = nameField + emailField + passwordField("password", "Kata laluan", "new-password") + confirmPassword;
+  if (kind === "masuk") fields += passwordField("password", "Kata laluan", "current-password");
+  if (kind === "pulih") fields = passwordField("password", "Kata laluan baharu", "new-password") + confirmPassword;
+
+  const returnActions = kind === "masuk"
+    ? '<a class="bs-auth-action" href="#lupa">Pulihkan kata laluan</a><a class="bs-auth-action" href="#daftar">Daftar akaun</a>'
+    : '<a class="bs-auth-action" href="#masuk">Kembali ke log masuk</a>';
   return `<main class="os-auth" id="os-main" tabindex="-1">
     <section class="os-auth-story"><p class="os-eyebrow">BISNES ANDA. LEBIH TERATUR.</p><h2>Satu ruang.<br>Lebih banyak<br><span>kemungkinan.</span></h2><p>Satukan perbualan pelanggan, pengetahuan perniagaan dan kawalan AI dalam satu tempat.</p><div class="os-auth-orbit" aria-hidden="true"><span class="os-orbit-ring"></span><span class="os-orbit-core">${osBrandIcon()}</span><span class="os-orbit-tag os-orbit-tag--one">${osIcon('peti')} Perbualan</span><span class="os-orbit-tag os-orbit-tag--two">${osIcon('pengetahuan')} Pengetahuan AI</span></div><div class="os-story-foot"><span class="os-dot"></span> Dibina untuk cara anda berniaga.</div></section>
     <section class="panel os-auth-card"><span class="os-auth-symbol">${osIcon(kind === 'masuk' ? 'papan' : 'audit')}</span><p class="os-eyebrow">BESHARE AI OS</p><h1>${title}</h1><p class="muted">${subtitle}</p>
       ${kind === 'pulih' && (!recoveryToken || recoveryDone) ? `<p class="os-notice" role="status">${esc(recoveryDone ? recoveryNotice : 'Buka pautan daripada e-mel anda. Jika pautan sudah tamat tempoh, minta pautan baharu.')}</p><p><a class="btn" href="${recoveryDone ? '#masuk' : '#lupa'}">${recoveryDone ? 'Masuk semula' : 'Minta pautan baharu'}</a></p>` : `<form id="auth" data-kind="${kind}">${fields}<p class="error" id="form-error" role="alert" hidden></p><p class="os-notice" id="recovery-notice" role="status" ${kind !== 'lupa' || !recoveryNotice ? 'hidden' : ''}>${kind === 'lupa' ? esc(recoveryNotice) : ''}</p><button class="btn" type="submit">${{ daftar: 'Cipta akaun', masuk: 'Masuk ke ruang kerja', lupa: 'Hantar pautan pemulihan', pulih: 'Simpan kata laluan baharu' }[kind]} ${osIcon('arrow')}</button></form>`}
-      <div class="os-auth-links">${kind === 'masuk' ? '<a href="#lupa">Lupa kata laluan?</a><span>Belum ada akaun? <a href="#daftar">Daftar sekarang</a></span>' : '<a href="#masuk">Kembali ke log masuk</a>'}</div>
+      ${kind === 'pulih' && recoveryDone ? '' : `<div class="bs-auth-actions">${returnActions}</div>`}
       <p class="os-auth-note">${osIcon('audit')} Gunakan kata laluan yang unik untuk akaun perniagaan anda.</p>
     </section></main>`;
 }
@@ -1441,7 +1457,7 @@ function team(state) {
       <p class="error" id="form-error" hidden></p>
       <label class="field">Nama<input name="name" required></label>
       <label class="field">E-mel<input name="email" type="email" required></label>
-      <label class="field">Kata laluan awal<input name="password" type="password" required minlength="10" maxlength="72" autocomplete="new-password"></label>
+      ${passwordField("password", "Kata laluan awal", "new-password")}
       <label class="field">Peranan<select name="role"><option value="staff">Staf</option><option value="admin">Admin</option></select></label>
       <button class="btn" type="submit">Tambah ahli</button>
     </form>

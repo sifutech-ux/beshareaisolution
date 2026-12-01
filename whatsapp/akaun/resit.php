@@ -142,7 +142,7 @@ session_write_close();
 <!doctype html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Semakan resit bayaran · BeShare AI OS</title><link rel="stylesheet" href="../resit.css"></head>
 <body><main><header><a href="../ruang.html#papan">← Ruang kerja AI OS</a><?php if ($authorized): ?><span><?=h($actor['business_name'])?></span><?php endif ?></header>
 <h1>Semakan resit bayaran</h1>
-<?php if ($err): ?><section><p role="alert"><?=h($err)?></p><a href="<?=http_response_code()===401?'../ruang.html#masuk':'resit.php'?>"><?=http_response_code()===401?'Log masuk ke BeShare AI OS':'Kembali ke semakan resit'?></a></section>
+<?php if ($err): ?><section><p role="alert"><?=h($err)?></p><a class="button" href="<?=http_response_code()===401?'../ruang.html#masuk':'resit.php'?>"><?=http_response_code()===401?'Log masuk ke BeShare AI OS':'Kembali ke semakan resit'?></a></section>
 <?php elseif ($authorized): if ($flash): ?><p class="message" role="status"><?=h($flash)?></p><?php endif; if ($one): ?>
 <p><a href="resit.php">← Semua resit</a></p><section><h2>Resit #<?=h($one['id'])?></h2><p><strong><?=h($states[$one['state']])?></strong> · <?=h(receiptTime($one['created_at']))?> MYT</p>
 <dl><dt>Pembeli</dt><dd><?=h($one['buyer_label'] ?: 'Nama tidak diberikan')?></dd><dt>Pesanan</dt><dd><?=h($one['order_ref'] ?: 'Belum dipadankan')?></dd><dt>Item</dt><dd><?=h($one['summary'] ?: 'Belum diketahui')?></dd><dt>Jumlah pesanan</dt><dd><?=$one['amount_minor']===null?'Belum diketahui':'RM'.h(number_format($one['amount_minor']/100,2))?></dd></dl>
