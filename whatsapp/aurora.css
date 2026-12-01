@@ -234,9 +234,6 @@ html[data-theme="cerah"] .os-tone-amber { color: #89611c; }
 .os-auth-card h1 { font-size: 29px; }
 .os-auth-card > .muted { font-size: 12px; margin-bottom: 27px; }
 .os-auth-card form > .btn { width: 100%; margin-top: 4px; justify-content: space-between; }
-.os-auth-links { display: grid; gap: 17px; margin: 18px 0 26px; font-size: 11px; color: var(--os-muted); }
-.os-auth-links > a { justify-self: end; }
-.os-auth-links a { text-decoration: none; }
 .os-auth-note { display: flex; gap: 9px; padding-top: 19px; border-top: 1px solid var(--os-line); color: var(--os-muted); font-size: 10px; line-height: 1.8; margin-bottom: 0; }
 .os-auth-note .os-icon { width: 15px; height: 15px; margin-top: 3px; }
 .os-loading { display: grid; place-content: center; justify-items: center; text-align: center; min-height: 60vh; padding: 30px; }

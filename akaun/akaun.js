@@ -14,6 +14,7 @@ if (DASHBOARD === '../marketing/') {
   document.getElementById('akaun-logo-light').src = `${asetJenama}-logo-light.svg`
   document.getElementById('akaun-favicon').href = `${asetJenama}-favicon.svg`
   document.getElementById('akaun-apple-icon').href = `${asetJenama}-apple-touch-icon.png`
+  document.getElementById('akaun-pulih').href = 'pulih.html?selepas=marketing'
   document.title = 'Log masuk — BeShare AI Marketing'
   document.getElementById('akaun-tajuk').textContent = 'Akaun BeShare AI Marketing'
   document.getElementById('akaun-penerangan').textContent = 'Masuk atau daftar menggunakan akaun BeShare yang sama. Anda akan terus ke ruang Marketing.'
@@ -61,7 +62,9 @@ function setDaftar(nilai) {
   document.getElementById('mod-masuk').classList.toggle('hidup', !nilai)
   document.getElementById('mod-daftar').setAttribute('aria-selected', String(nilai))
   document.getElementById('mod-masuk').setAttribute('aria-selected', String(!nilai))
-  hantar.textContent = nilai ? 'Daftar' : 'Masuk'
+  hantar.textContent = nilai ? 'Cipta akaun' : 'Log masuk'
+  document.getElementById('pilihan-pemulihan').hidden = nilai
+  kata.closest('bs-password')?.setVisible?.(false)
   kata.autocomplete = nilai ? 'new-password' : 'current-password'
 }
 
