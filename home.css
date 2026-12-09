@@ -644,3 +644,34 @@ svg { flex-shrink: 0; }
   .hero h1 span, .penutup h2 span { background: none; -webkit-text-fill-color: CanvasText; color: CanvasText; }
   .nav, .kad, .butang, .pratonton, .pentas__bingkai, .lencana, .nav__panel { border-color: CanvasText; }
 }
+
+/* Published BeShare Business Agent: independent consultation entry point. */
+.business-agent-panel {
+  width: min(1200px, calc(100% - 64px));
+  margin: clamp(18px, 2.5vw, 32px) auto 0;
+  padding: clamp(16px, 2.2vw, 26px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: linear-gradient(110deg, #14282d, #161829 54%, #241a35) padding-box,
+    var(--panel-bibir, linear-gradient(135deg, #62978c, #494067)) border-box;
+  box-shadow: var(--panel-bayang);
+}
+.business-agent-panel__intro { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.business-agent-panel__mark { display: block; flex: 0 0 48px; width: 48px; height: 48px; object-fit: contain; }
+.business-agent-panel__eyebrow { color: #bce9dd; font-size: 12px; font-weight: 650; line-height: 1.4; }
+.business-agent-panel h2 { color: #fcfbff; font-size: clamp(19px, 2vw, 25px); line-height: 1.2; letter-spacing: -.025em; margin: 4px 0; }
+.business-agent-panel__description { color: #ded9e9; font-size: 14px; line-height: 1.5; }
+.business-agent-panel__cta { display: inline-flex; align-items: center; justify-content: center; gap: 10px; flex-shrink: 0; min-height: 48px; padding: 12px 17px; font-size: 14px; font-weight: 700; text-decoration: none; }
+.business-agent-panel__cta svg { flex: 0 0 18px; }
+@media (max-width: 859px) { .business-agent-panel { width: calc(100% - 40px); } }
+@media (max-width: 620px) {
+  .business-agent-panel { flex-direction: column; align-items: stretch; gap: 14px; }
+  .business-agent-panel__intro { align-items: flex-start; gap: 12px; }
+  .business-agent-panel__mark { flex-basis: 40px; width: 40px; height: 40px; }
+  .business-agent-panel__cta { width: 100%; box-sizing: border-box; }
+}
+@media (forced-colors: active) { .business-agent-panel { border: 1px solid CanvasText; } .business-agent-panel__cta { border: 1px solid LinkText; } }
