@@ -1,0 +1,23 @@
+/* Public product information pages. Reuse the established Aurora palette. */
+.product-page .product-nav { position: relative; top: auto; flex-wrap: wrap; }
+.product-main { width: min(960px, calc(100% - 40px)); margin: 36px auto 64px; }
+.product-breadcrumb { color: var(--senyap); font-size: 14px; }
+.product-hero { padding: clamp(30px, 6vw, 70px) 0 28px; }
+.product-hero h1 { font-size: clamp(36px, 6vw, 64px); line-height: 1.12; letter-spacing: -.045em; margin: 16px 0; }
+.product-hero p, .product-section p { color: var(--senyap); line-height: 1.75; }
+.product-hero p { max-width: 680px; font-size: 18px; }
+.product-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 24px; }
+.product-section { margin-top: 38px; }
+.product-section h2 { font-size: clamp(24px, 4vw, 34px); margin-bottom: 16px; line-height: 1.25; }
+.product-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }
+.product-panel { padding: 22px; border: 1px solid var(--garis); border-radius: 18px; background: var(--panel-muka); }
+.product-panel h3 { font-size: 18px; margin-bottom: 8px; }
+.product-section p + p { margin-top: 12px; }
+.product-section .product-price { font-size: 34px; font-weight: 750; line-height: 1.3; margin-bottom: 12px; }
+.product-example { margin-top: 16px; }
+.product-faq { margin-top: 10px; }
+.product-faq summary { cursor: pointer; font-weight: 650; }
+.product-faq p { margin-top: 12px; }
+.product-link, .product-breadcrumb a { text-decoration: underline; text-underline-offset: 4px; color: #d5c2ff; overflow-wrap: anywhere; }
+.product-footer { width: min(960px, calc(100% - 40px)); margin: 0 auto; padding: 24px 0 40px; border-top: 1px solid var(--garis); color: var(--senyap); line-height: 1.8; font-size: 14px; }
+@media (max-width: 720px) { .product-grid { grid-template-columns: 1fr; } .product-actions .butang { flex: 1 1 220px; } .product-page .product-nav .jenama { --bs-brand-width: 168px; } }
