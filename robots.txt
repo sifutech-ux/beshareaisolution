@@ -1,0 +1,14 @@
+# Public pages and assets may be crawled by search engines, including OAI-SearchBot.
+# Crawl preferences are not authentication or access control.
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /billing/
+Disallow: /copilot/
+Disallow: /os/
+Disallow: /whatsapp/akaun/
+Disallow: /whatsapp/meja/
+Disallow: /whatsapp/pemilik/
+Disallow: /whatsapp/sambungan/
+
+Sitemap: https://beshareaisolution.com/sitemap.xml
