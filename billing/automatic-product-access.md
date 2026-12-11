@@ -27,9 +27,10 @@ is created for accounts with an overriding admin decision.
   Marketing needs a `BESHARE_MARKETING_PRICE` and amount (default 6900);
   Copilot uses `BESHARE_COPILOT_PRICE` and amount (automatic mode default 4900).
   Configure `BESHARE_BILLING_RETURN_ORIGIN` to its approved HTTPS
-  `staging…beshareaisolution.com` or `sandbox…beshareaisolution.com` host and
-  provide a same-origin account API on staging. The sandbox refuses production
-  Checkout redirects. Deploy the account service before the access page. Validate current approved
+  `https://staging.beshareaisolution.com` origin after verifying the separate
+  `https://akaun-staging.beshareaisolution.com` account service and database.
+  The sandbox refuses production Checkout redirects. Deploy the staging
+  account service before the access page. Validate current approved
   prices and billing/tax treatment before enabling payment.
 - After the first successful sandbox checkout, verify access in the signed-in
   workspace and verify scheduled publishing respects the same grant. Check

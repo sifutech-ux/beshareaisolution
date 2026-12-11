@@ -16,8 +16,9 @@ if(params.get('status')==='suspended'){
 byId('switch').onclick=()=>{ localStorage.removeItem('beshare-akaun'); location.assign('./?selepas='+source) }
 
 if (params.get('status') !== 'suspended') {
-  const api = (['beshareaisolution.com','www.beshareaisolution.com'].includes(location.hostname)
-    ? 'https://akaun.beshareaisolution.com' : location.origin)+'/api/akaun'
+  const accountOrigin = typeof BeshareAsal !== 'undefined'
+    ? BeshareAsal.asalPerkhidmatan(location.origin)?.akaun : null
+  const api = accountOrigin ? accountOrigin+'/api/akaun' : null
   const product = marketing ? 'marketing' : 'copilot'
   const billing = '/bil' + (marketing ? '/marketing' : '')
   let stored
@@ -30,6 +31,8 @@ if (params.get('status') !== 'suspended') {
     pay.href = './?selepas='+source
     pay.textContent = 'Log masuk untuk melanggan'
     pay.removeAttribute('aria-disabled')
+  } else if (!api) {
+    note.textContent = 'Hos ini tidak menyokong pembayaran BeShare.'
   } else {
     const auth = { Authorization: 'Bearer '+stored.token }
     const mode = params.get('bil')
