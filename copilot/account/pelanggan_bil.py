@@ -179,6 +179,10 @@ class Billing:
             raise BillingError('Pembayaran belum dibuka untuk akaun ini.', 403)
         return user[0]
 
+    def portal_available(self):
+        # The narrowly scoped Live Checkout integration does not create portal sessions.
+        return self.cfg['mode'] != 'live' and bool(self.cfg.get('portal'))
+
     def view(self, owner):
         self.identity(owner)
         row = self.row(owner) or {}
@@ -191,7 +195,9 @@ class Billing:
         return {'ok': True, 'available': True, 'mode': self.cfg['mode'],
             'status': row.get('status', 'none'), 'active': active, 'access_until': until,
             'cancel_at_period_end': bool(row.get('cancel_at_end')), 'has_customer': bool(row.get('customer')),
-            'amount': self.cfg['amount'], 'currency': 'myr', 'trial_days': 7 if self.product=='copilot' else 0,
+            'portal_available': self.portal_available(),
+            'amount': self.cfg['amount'], 'currency': 'myr',
+            'trial_days': 7 if self.product=='copilot' and not self.cfg.get('auto_access') else 0,
             'auto_access': bool(self.cfg.get('auto_access')),
             'trial_available': self.product=='copilot' and not self.cfg.get('auto_access') and not row.get('trial_used', 0)}
 
@@ -209,7 +215,8 @@ class Billing:
                 self.reconcile(owner, row['subscription'])
                 row = self.row(owner, True)
                 if row['status'] not in TERMINAL:
-                    raise BillingError('Langganan sudah wujud. Gunakan Urus langganan.', 409)
+                    raise BillingError('Langganan sudah wujud. ' + ('Gunakan Urus langganan.' if self.portal_available()
+                        else 'Hubungi payment@beshareaisolution.com untuk bantuan.'), 409)
                 self.update(owner, subscription=None, checkout=None, attempt=None, attempt_at=0, paid_until=0, trial_end=0)
                 row = self.row(owner, True)
             if row['checkout']:
@@ -276,6 +283,8 @@ class Billing:
 
     def portal(self, owner):
         self.identity(owner)
+        if not self.portal_available():
+            raise BillingError('Untuk urus langganan atau invois, hubungi payment@beshareaisolution.com.', 503)
         row = self.row(owner)
         if not row or not row['customer']:
             raise BillingError('Belum ada langganan untuk diurus.', 409)

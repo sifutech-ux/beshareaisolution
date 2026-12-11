@@ -11,6 +11,8 @@ on:
       - 'os/migrations/0009*'
       - 'whatsapp/bil/**'
       - 'penasihat/bil.js'
+      - 'copilot/account/**'
+      - 'copilot/tests/test_stripe_entitlement.py'
       - '.github/workflows/stripe-billing.yml'
 permissions:
   contents: read
@@ -59,6 +61,8 @@ jobs:
         env:
           BESHARE_BILLING_TEST_POSTGRES: '1'
         run: python3 -m unittest discover -s billing/copilot -p test_billing.py -v
+      - name: Account-bound product grants
+        run: PYTHONPATH=copilot/account python3 -m unittest discover -s copilot/tests -p test_stripe_entitlement.py -v
       - name: HTTP signature and body limits
         run: python3 -m unittest discover -s billing/copilot -p test_http_billing.py -v
       - name: SQLite and MySQL migration and tenant isolation

@@ -92,6 +92,17 @@ class StripeEntitlements(unittest.TestCase):
         self.event('evt_end','invoice.payment_failed')
         self.assertEqual(self.grant()[:2], ('pending',0))
 
+    def test_live_checkout_key_never_attempts_a_portal_session(self):
+        cfg = {'mode':'live', 'product':'copilot', 'auto_access':True,
+               'price':'price_product', 'amount':4900, 'portal':'bpc_legacy'}
+        self.conn.execute("INSERT INTO copilot_billing(owner,mode,customer) VALUES ('a','live','cus_live')")
+        with patch.dict(os.environ, {'BESHARE_BILLING_ACCOUNT_ALLOWLIST':'*'}):
+            billing = Billing(self.conn, False, cfg, self.stripe, NOW)
+            self.assertFalse(billing.view('a')['portal_available'])
+            self.assertEqual(billing.view('a')['trial_days'], 0)
+            with self.assertRaisesRegex(BillingError, 'payment@beshareaisolution.com'):
+                billing.portal('a')
+
     def test_wrong_product_or_zero_invoice_does_not_grant(self):
         self.stripe.invoice['amount_paid'] = 0
         self.event()
