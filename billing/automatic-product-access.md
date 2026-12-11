@@ -31,7 +31,11 @@ is created for accounts with an overriding admin decision.
   `https://akaun-staging.beshareaisolution.com` account service and database.
   The sandbox refuses production Checkout redirects. Deploy the staging
   account service before the access page. Validate current approved
-  prices and billing/tax treatment before enabling payment.
+  prices and billing/tax treatment before enabling payment. Non-production
+  never falls back to legacy live payment links, and only accepts a Test-mode
+  Checkout Session URL. Production never routes into Test checkout.
+  Existing early-access/introductory Copilot RM29 eligibility and subscribers
+  remain separate from the RM49 normal plan; do not switch them implicitly.
 - After the first successful sandbox checkout, verify access in the signed-in
   workspace and verify scheduled publishing respects the same grant. Check
   renewal failure and expiry, duplicate events, cancellation, disabled feature,

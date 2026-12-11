@@ -7,6 +7,7 @@ const name = marketing ? 'BeShare AI Marketing' : 'Business Copilot'
 byId('title').textContent = 'Akses '+name
 try { byId('account').textContent = JSON.parse(localStorage.getItem('beshare-akaun'))?.email || '' } catch {}
 byId('check').href = marketing ? '../marketing/' : '../penasihat/'
+const productionSite = ['https://beshareaisolution.com', 'https://www.beshareaisolution.com'].includes(location.origin)
 const legacyCheckout = marketing ? 'https://buy.stripe.com/4gMdR167H7rD9Tg9sb8EM01' : 'https://buy.stripe.com/3cIaEP9jT7rD5D0gUD8EM00'
 byId('pay').textContent = 'Langgan '+(marketing ? 'RM69' : 'RM49')+' sebulan'
 if(params.get('status')==='suspended'){
@@ -54,12 +55,12 @@ if (params.get('status') !== 'suspended') {
       if (access === true) return
       if (access === null) throw new Error()
       const data = await res.json()
-      if (data.auto_access === false) {
+      if (data.auto_access === false && productionSite) {
         pay.href = legacyCheckout
         pay.removeAttribute('aria-disabled')
         return
       }
-      if (data.auto_access !== true) throw new Error()
+      if (data.auto_access !== true || data.mode !== (productionSite ? 'live' : 'test')) throw new Error()
       if (!Number.isSafeInteger(data.amount) || data.currency !== 'myr') return
       pay.removeAttribute('href')
       pay.removeAttribute('aria-disabled')
@@ -91,7 +92,9 @@ if (params.get('status') !== 'suspended') {
           const result = await res.json()
           if (!res.ok || result.ok !== true) throw new Error(result.error || 'Checkout belum tersedia.')
           const url = new URL(result.url)
-          if (url.origin !== 'https://checkout.stripe.com' || url.username || url.password)
+          const expectedSession = data.mode === 'test' ? 'cs_test_' : 'cs_live_'
+          if (url.origin !== 'https://checkout.stripe.com' || url.username || url.password ||
+              !url.pathname.startsWith('/c/pay/'+expectedSession))
             throw new Error('Pautan pembayaran tidak sah.')
           location.assign(url.href)
         } catch (error) {

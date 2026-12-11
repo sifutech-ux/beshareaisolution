@@ -260,7 +260,8 @@ class Billing:
                     'payment_method_collection':'if_required'})
             session = self.stripe.call('checkout/sessions', data, 'beshare-checkout-'+row['attempt'])
             sid = object_id(session.get('id'), 'cs')
-            if not sid or object_id(session.get('customer'),'cus') != row['customer']:
+            if (not sid or object_id(session.get('customer'),'cus') != row['customer']
+                    or (self.cfg.get('auto_access') and session.get('livemode') is not (self.cfg['mode']=='live'))):
                 raise BillingError('Checkout tidak sepadan.')
             url = safe_url(session.get('url'), 'checkout.stripe.com')
             self.update(owner, checkout=sid)

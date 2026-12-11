@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'billing/**'
+      - 'akaun/akses.*'
+      - 'tests/stripe-access-ui.test.cjs'
       - 'os/src/StripeBilling*'
       - 'os/src/AuthHttp.php'
       - 'os/tests/check-stripe-billing.php'
@@ -64,4 +66,5 @@ jobs:
           php os/tests/check-stripe-billing.php
           BESHARE_BILLING_TEST_MYSQL=1 php os/tests/check-stripe-billing.php
           node --check penasihat/bil.js
+          node --test tests/stripe-access-ui.test.cjs
           node --check whatsapp/ruang.js
