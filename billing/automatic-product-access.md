@@ -1,0 +1,45 @@
+# Account-bound Stripe access: Copilot and AI Marketing
+
+The former payment links create unbound subscriptions. They remain the manual
+review path while automatic billing is off; never match or grant them by email,
+return URL, receipt screenshot, or payment-link completion alone.
+
+The first-party access page first identifies the signed-in BeShare account and
+product. For enabled accounts it opens a server-created Stripe Checkout Session.
+Signed webhooks resolve the account/product from the registered Stripe Customer,
+then retrieve the current subscription, Checkout and paid invoice. The grant
+requires a matching subscription, customer and recurring MYR price. Trialing,
+zero-value invoices, and a failed first payment do not grant automatic access.
+Renewals extend the verified paid-through period. Failed renewal does not extend
+it. Effective cancellation caps the period. Existing manual free/paid/pending/
+suspended decisions remain authoritative; untouched new pending and legacy
+pending records can be automatically activated. Existing accounts already given
+manual access need deliberate reconciliation before migration. No subscription
+is created for accounts with an overriding admin decision.
+
+## Release gates
+
+- Staging: use an isolated database and sandbox Stripe account, restricted
+  account allowlist, test key, matching two monthly test Price IDs and signed
+  webhook endpoint. Set `BESHARE_BILLING_ENABLED=true`,
+  `BESHARE_BILLING_AUTO_ACCESS=true`, and
+  `BESHARE_BILLING_SANDBOX_AUTO_ACCESS=true` only in that isolated deployment.
+  Marketing needs a `BESHARE_MARKETING_PRICE` and amount (default 6900);
+  Copilot uses `BESHARE_COPILOT_PRICE` and amount (automatic mode default 4900).
+  Configure `BESHARE_BILLING_RETURN_ORIGIN` to its approved HTTPS
+  `staging…beshareaisolution.com` or `sandbox…beshareaisolution.com` host and
+  provide a same-origin account API on staging. The sandbox refuses production
+  Checkout redirects. Deploy the account service before the access page. Validate current approved
+  prices and billing/tax treatment before enabling payment.
+- After the first successful sandbox checkout, verify access in the signed-in
+  workspace and verify scheduled publishing respects the same grant. Check
+  renewal failure and expiry, duplicate events, cancellation, disabled feature,
+  two accounts/two products, and admin override. Production and the public 
+  Hostinger website must not be pointed at a sandbox; use an approved staging
+  origin for customer redirects and session tests.
+- Live mode requires a separate live key/catalogue, production webhook delivery
+  approval, `BESHARE_BILLING_LIVE_APPROVED=true` and explicit rollout approval.
+  Existing payment-link subscribers do not migrate automatically. Confirm how
+  refunds/disputes are handled before broad rollout; no new refund logic here.
+- WhatsApp AI OS uses a separate tenant, WhatsApp setup requirement and billing
+  flow. This change does not alter its checkout, usage or access.

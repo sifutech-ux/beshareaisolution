@@ -29,7 +29,12 @@ class BillingError(Exception):
         self.status = status
 
 
-def config():
+def auto_access_enabled(mode):
+    return os.getenv('BESHARE_BILLING_AUTO_ACCESS') == 'true' and (
+        mode == 'live' or os.getenv('BESHARE_BILLING_SANDBOX_AUTO_ACCESS') == 'true')
+
+
+def config(product="copilot"):
     mode = os.getenv('BESHARE_STRIPE_MODE', 'test')
     key = os.getenv('BESHARE_STRIPE_SECRET_KEY', '')
     if os.getenv('BESHARE_BILLING_ENABLED') != 'true':
@@ -39,13 +44,27 @@ def config():
     # Live requires its own explicit launch flag and separate price catalogue.
     if mode == 'live' and os.getenv('BESHARE_BILLING_LIVE_APPROVED') != 'true':
         raise BillingError('Pembayaran live belum diaktifkan.')
-    price = os.getenv('BESHARE_COPILOT_PRICE', '')
+    common = {'mode': mode, 'key': key, 'webhook': os.getenv('BESHARE_STRIPE_WEBHOOK_SECRET', '')}
+    if product is None:
+        return common
+    if product not in ('copilot','marketing'):
+        raise BillingError('Produk tidak sah.', 404)
+    prefix = 'BESHARE_' + product.upper()
+    price = os.getenv(prefix + '_PRICE', '')
+    rollout = auto_access_enabled(mode)
+    redirect_origin = ORIGIN
+    if rollout and mode == 'test':
+        redirect_origin = os.getenv('BESHARE_BILLING_RETURN_ORIGIN', '')
+        if not re.fullmatch(r'https://(?:staging|sandbox)[a-z0-9-]*\.beshareaisolution\.com', redirect_origin):
+            raise BillingError('Tetapkan hos staging BeShare sebelum menguji checkout automatik.')
+    if product == 'marketing' and not rollout:
+        raise BillingError('Pembayaran sedang disediakan.')
     if not re.fullmatch(r'price_[A-Za-z0-9]+', price):
         raise BillingError('Pelan pembayaran belum tersedia.')
-    return {'mode': mode, 'key': key, 'price': price,
-        'amount': int(os.getenv('BESHARE_COPILOT_AMOUNT', '2900')),
-        'portal': os.getenv('BESHARE_STRIPE_PORTAL', ''),
-        'webhook': os.getenv('BESHARE_STRIPE_WEBHOOK_SECRET', '')}
+    return {**common, 'price': price,
+        'product': product, 'auto_access': rollout, 'redirect_origin': redirect_origin,
+        'amount': int(os.getenv(prefix+'_AMOUNT', ('4900' if rollout else '2900') if product=='copilot' else '6900')),
+        'portal': os.getenv('BESHARE_STRIPE_PORTAL', '')}
 
 
 def enabled_for(owner, cfg):
@@ -104,7 +123,8 @@ class Stripe:
 
 def schema(conn):
     cur = conn.cursor()
-    cur.execute('''CREATE TABLE IF NOT EXISTS copilot_billing (
+    for table in ('copilot_billing','marketing_billing'):
+        cur.execute(f'''CREATE TABLE IF NOT EXISTS {table} (
         owner TEXT NOT NULL, mode TEXT NOT NULL, customer TEXT UNIQUE,
         subscription TEXT UNIQUE, status TEXT NOT NULL DEFAULT 'none',
         paid_until BIGINT NOT NULL DEFAULT 0, period_start BIGINT NOT NULL DEFAULT 0,
@@ -112,7 +132,7 @@ def schema(conn):
         cancel_at_end INTEGER NOT NULL DEFAULT 0, attempt TEXT,
         attempt_at BIGINT NOT NULL DEFAULT 0, checkout TEXT UNIQUE,
         updated_at BIGINT NOT NULL DEFAULT 0, PRIMARY KEY(owner, mode))''')
-    cur.execute('''CREATE TABLE IF NOT EXISTS copilot_billing_events (
+        cur.execute(f'''CREATE TABLE IF NOT EXISTS {table}_events (
         event_id TEXT PRIMARY KEY, processed_at BIGINT NOT NULL)''')
 
 
@@ -122,6 +142,11 @@ class Billing:
         self.stripe = stripe or Stripe(cfg)
         self.now = int(time.time() if now is None else now)
         self.ph = '%s' if postgres else '?'
+        self.product = cfg.get('product','copilot')
+        if self.product not in ('copilot','marketing'):
+            raise ValueError('Invalid billing product')
+        self.table = self.product + '_billing'
+        self.origin = cfg.get('redirect_origin', ORIGIN)
 
     def sql(self, query, values=()):
         cur = self.conn.cursor()
@@ -133,14 +158,14 @@ class Billing:
         self.sql('BEGIN' if self.postgres else 'BEGIN IMMEDIATE')
 
     def row(self, owner, lock=False):
-        cur = self.sql('SELECT * FROM copilot_billing WHERE owner=? AND mode=?' +
+        cur = self.sql(f'SELECT * FROM {self.table} WHERE owner=? AND mode=?' +
             (' FOR UPDATE' if lock and self.postgres else ''), (owner, self.cfg['mode']))
         row = cur.fetchone()
         return dict(zip([d[0] for d in cur.description], row)) if row else None
 
     def update(self, owner, **values):
         values['updated_at'] = self.now
-        self.sql('UPDATE copilot_billing SET ' + ','.join(k + '=?' for k in values) + ' WHERE owner=? AND mode=?',
+        self.sql(f'UPDATE {self.table} SET ' + ','.join(k + '=?' for k in values) + ' WHERE owner=? AND mode=?',
             (*values.values(), owner, self.cfg['mode']))
 
     def identity(self, owner):
@@ -154,19 +179,28 @@ class Billing:
     def view(self, owner):
         self.identity(owner)
         row = self.row(owner) or {}
-        until = row.get('trial_end', 0) if row.get('status') == 'trialing' else row.get('paid_until', 0)
-        active = row.get('status') in {'active', 'trialing'} and until > self.now
+        if self.cfg.get('auto_access'):
+            until = row.get('paid_until', 0)
+            active = until > self.now
+        else:
+            until = row.get('trial_end', 0) if row.get('status') == 'trialing' else row.get('paid_until', 0)
+            active = row.get('status') in {'active', 'trialing'} and until > self.now
         return {'ok': True, 'available': True, 'mode': self.cfg['mode'],
             'status': row.get('status', 'none'), 'active': active, 'access_until': until,
             'cancel_at_period_end': bool(row.get('cancel_at_end')), 'has_customer': bool(row.get('customer')),
-            'amount': self.cfg['amount'], 'currency': 'myr', 'trial_days': 7,
-            'trial_available': not row.get('trial_used', 0)}
+            'amount': self.cfg['amount'], 'currency': 'myr', 'trial_days': 7 if self.product=='copilot' else 0,
+            'auto_access': bool(self.cfg.get('auto_access')),
+            'trial_available': self.product=='copilot' and not self.cfg.get('auto_access') and not row.get('trial_used', 0)}
 
     def checkout(self, owner):
         email = self.identity(owner)
+        if self.cfg.get('auto_access'):
+            from pelanggan_akses import stripe_checkout_eligible
+            if not stripe_checkout_eligible(self.conn, self.ph, owner, self.product, self.cfg['mode']):
+                raise BillingError('Akses ini diurus oleh BeShare. Hubungi kami sebelum membuat bayaran.', 403)
         self.begin()
         try:
-            self.sql('INSERT INTO copilot_billing(owner,mode) VALUES (?,?) ON CONFLICT(owner,mode) DO NOTHING', (owner,self.cfg['mode']))
+            self.sql(f'INSERT INTO {self.table}(owner,mode) VALUES (?,?) ON CONFLICT(owner,mode) DO NOTHING', (owner,self.cfg['mode']))
             row = self.row(owner, True)
             if row['subscription']:
                 self.reconcile(owner, row['subscription'])
@@ -192,8 +226,8 @@ class Billing:
                 row = self.row(owner, True)
             if not row['customer']:
                 customer = self.stripe.call('customers', {'email':email,
-                    'metadata[beshare_product]':'copilot','metadata[beshare_owner]':owner},
-                    'beshare-customer-' + self.cfg['mode'] + '-' + owner)
+                    'metadata[beshare_product]':self.product,'metadata[beshare_owner]':owner},
+                    'beshare-customer-' + (self.product+'-' if self.product!='copilot' else '') + self.cfg['mode'] + '-' + owner)
                 customer_id = object_id(customer.get('id'), 'cus')
                 if not customer_id:
                     raise BillingError('Pelanggan Stripe tidak sah.')
@@ -213,14 +247,14 @@ class Billing:
                 raise BillingError('Harga pelan tidak sepadan. Hubungi BeShare.')
             data = {'mode':'subscription','customer':row['customer'],
                 'line_items[0][price]':self.cfg['price'],'line_items[0][quantity]':1,
-                'success_url':ORIGIN+'/penasihat/?bil=berjaya#profil',
-                'cancel_url':ORIGIN+'/penasihat/?bil=batal#profil',
-                'client_reference_id':row['attempt'], 'metadata[beshare_product]':'copilot',
+                'success_url':self.origin+('/akaun/akses.html?produk='+self.product+'&bil=berjaya' if self.cfg.get('auto_access') else '/penasihat/?bil=berjaya#profil'),
+                'cancel_url':self.origin+('/akaun/akses.html?produk='+self.product+'&bil=batal' if self.cfg.get('auto_access') else '/penasihat/?bil=batal#profil'),
+                'client_reference_id':row['attempt'], 'metadata[beshare_product]':self.product,
                 'metadata[beshare_owner]':owner,'metadata[beshare_attempt]':row['attempt'],
-                'subscription_data[metadata][beshare_product]':'copilot',
+                'subscription_data[metadata][beshare_product]':self.product,
                 'subscription_data[metadata][beshare_owner]':owner,
                 'subscription_data[metadata][beshare_attempt]':row['attempt']}
-            if not row['trial_used']:
+            if self.product=='copilot' and not row['trial_used'] and not self.cfg.get('auto_access'):
                 data.update({'subscription_data[trial_period_days]':7,
                     'subscription_data[trial_settings][end_behavior][missing_payment_method]':'pause',
                     'payment_method_collection':'if_required'})
@@ -242,7 +276,7 @@ class Billing:
         if not row or not row['customer']:
             raise BillingError('Belum ada langganan untuk diurus.', 409)
         data = self.stripe.call('billing_portal/sessions', {'customer':row['customer'],
-            'configuration':self.cfg['portal'],'return_url':ORIGIN+'/penasihat/#profil'},
+            'configuration':self.cfg['portal'],'return_url':self.origin+('/marketing/' if self.product=='marketing' else '/penasihat/#profil')},
             'beshare-portal-'+secrets.token_hex(16))
         return {'ok':True,'url':safe_url(data.get('url'),'billing.stripe.com')}
 
@@ -252,7 +286,7 @@ class Billing:
             raise BillingError('Padanan akaun belum tersedia.', 409)
         sub = self.stripe.call('subscriptions/'+subscription)
         meta = sub.get('metadata') or {}
-        if (object_id(sub.get('customer'),'cus') != row['customer'] or meta.get('beshare_product') != 'copilot'
+        if (object_id(sub.get('customer'),'cus') != row['customer'] or meta.get('beshare_product') != self.product
                 or meta.get('beshare_owner') != owner or meta.get('beshare_attempt') != row['attempt']):
             raise BillingError('Langganan tidak sepadan dengan akaun.', 400)
         if not row['checkout']:
@@ -266,6 +300,7 @@ class Billing:
             raise BillingError('Pelan langganan tidak sepadan.', 400)
         status = str(sub.get('status','none'))
         paid_until, start = row['paid_until'], row['period_start']
+        confirmed_paid = False
         invoice_id = object_id(sub.get('latest_invoice'),'in')
         if invoice_id and status == 'active':
             invoice = self.stripe.call('invoices/'+invoice_id)
@@ -278,7 +313,11 @@ class Billing:
                 lines = (invoice.get('lines') or {}).get('data') or []
                 matching = [line for line in lines if object_id((line.get('pricing') or {}).get('price_details',{}).get('price') or line.get('price'),'price') == self.cfg['price']
                     and int((line.get('period') or {}).get('end') or 0) == period_end]
-                if matching and period_end > paid_until:
+                confirmed_paid = bool(matching and period_end > period_start and (
+                    not self.cfg.get('auto_access') or
+                    (invoice.get('currency') == 'myr' and type(invoice.get('amount_paid')) is int
+                     and invoice['amount_paid'] > 0)))
+                if confirmed_paid and period_end > paid_until:
                     paid_until, start = period_end, period_start
         trial_end = int(sub.get('trial_end') or 0)
         # Portal cancellation can use a timestamp while cancel_at_period_end is false.
@@ -286,9 +325,16 @@ class Billing:
         if cancel_at > 0:
             paid_until = min(paid_until, cancel_at)
             trial_end = min(trial_end, cancel_at)
+        if self.cfg.get('auto_access') and status in TERMINAL:
+            ended_at = int(sub.get('ended_at') or self.now)
+            paid_until = min(paid_until, ended_at)
         self.update(owner, subscription=subscription,status=status,paid_until=paid_until,
             period_start=start,trial_end=trial_end,trial_used=int(bool(row['trial_used'] or trial_end)),
             cancel_at_end=int(sub.get('cancel_at_period_end') is True or cancel_at > 0))
+        if self.cfg.get('auto_access') and enabled_for(owner, self.cfg):
+            from pelanggan_akses import sync_stripe
+            sync_stripe(self.conn, self.postgres, owner, self.product, paid_until if paid_until > self.now else 0,
+                        self.now, self.cfg['mode'], confirmed_paid)
 
     def webhook(self, event):
         if event.get('type') not in EVENTS:
@@ -297,15 +343,18 @@ class Billing:
         customer = object_id(obj.get('customer'),'cus')
         self.begin()
         try:
-            if self.sql('SELECT event_id FROM copilot_billing_events WHERE event_id=?',(event['id'],)).fetchone():
+            if self.sql(f'SELECT event_id FROM {self.table}_events WHERE event_id=?',(event['id'],)).fetchone():
                 self.conn.commit()
                 return {'ok':True,'duplicate':True}
-            result = self.sql('SELECT owner FROM copilot_billing WHERE customer=? AND mode=?', (customer,self.cfg['mode'])).fetchone()
+            result = self.sql(f'SELECT owner FROM {self.table} WHERE customer=? AND mode=?', (customer,self.cfg['mode'])).fetchone()
             if not result:
                 self.conn.commit()
                 return {'ok':True,'ignored':True}
             owner = result[0]
             row = self.row(owner, True)
+            if self.sql(f'SELECT event_id FROM {self.table}_events WHERE event_id=?',(event['id'],)).fetchone():
+                self.conn.commit()
+                return {'ok':True,'duplicate':True}
             if event['type'].startswith('customer.subscription.'):
                 subscription = object_id(obj.get('id'),'sub')
             else:
@@ -316,12 +365,32 @@ class Billing:
                 current = self.stripe.call('subscriptions/'+subscription)
                 if (current.get('metadata') or {}).get('beshare_attempt') == row['attempt']:
                     self.reconcile(owner, subscription)
-            self.sql('INSERT INTO copilot_billing_events(event_id,processed_at) VALUES (?,?) ON CONFLICT(event_id) DO NOTHING',(event['id'],self.now))
+            self.sql(f'INSERT INTO {self.table}_events(event_id,processed_at) VALUES (?,?) ON CONFLICT(event_id) DO NOTHING',(event['id'],self.now))
             self.conn.commit()
             return {'ok':True}
         except Exception:
             self.conn.rollback()
             raise
+
+
+def exchange_webhook(conn, postgres, event):
+    # Dispatch using a server-created Customer binding, never incoming metadata or email.
+    customer = object_id((event.get('data', {}).get('object') or {}).get('customer'), 'cus')
+    if not customer or event.get('type') not in EVENTS:
+        return {'ok':True,'ignored':True}
+    mode = 'live' if event.get('livemode') is True else 'test'
+    ph = '%s' if postgres else '?'
+    cur = conn.cursor()
+    matches = []
+    for product in ('copilot','marketing'):
+        cur.execute(f'SELECT 1 FROM {product}_billing WHERE customer={ph} AND mode={ph}', (customer, mode))
+        if cur.fetchone():
+            matches.append(product)
+    if len(matches) != 1:
+        if matches:
+            raise BillingError('Padanan pelanggan Stripe tidak unik.', 409)
+        return {'ok':True,'ignored':True}
+    return Billing(conn, postgres, config(matches[0])).webhook(event)
 
 
 def object_id(value, prefix):
@@ -338,7 +407,15 @@ def safe_url(url, host):
 
 def dispatch_billing(method,path,conn,postgres,owner,stamp):
     try:
-        cfg = config()
+        if method == 'GET' and path in ('/api/akaun/bil/akses/copilot','/api/akaun/bil/akses/marketing'):
+            product = path.rsplit('/',1)[1]
+            if not auto_access_enabled(os.getenv('BESHARE_STRIPE_MODE', 'test')):
+                return 200, {'ok':True,'auto_access':False}
+            return 200, Billing(conn,postgres,config(product),now=stamp).view(owner)
+        marketing = path == '/api/akaun/bil/marketing' or path.startswith('/api/akaun/bil/marketing/')
+        cfg = config('marketing' if marketing else 'copilot')
+        if marketing:
+            path = path.replace('/bil/marketing','/bil',1)
         service = Billing(conn,postgres,cfg,now=stamp)
         if method == 'GET' and path == '/api/akaun/bil':
             return 200,service.view(owner)
