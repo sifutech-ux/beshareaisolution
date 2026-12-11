@@ -7,11 +7,11 @@ const sources = ['akaun-asal.js','akaun/akses.js'].map(p => fs.readFileSync(root
 const stage = 'https://staging.beshareaisolution.com'
 const production = 'https://beshareaisolution.com'
 function element() {
-  return {links:{}, href:'#', setAttribute(){}, removeAttribute(k){ delete this[k] },
+  return {links:{}, href:'#', hidden:true, setAttribute(){}, removeAttribute(k){ delete this[k] },
     addEventListener(k, fn){ this.links[k] = fn }}
 }
 async function visit({site=stage, billing={auto_access:false}, offline=false, checkout, query='?produk=marketing'}={}) {
-  const fields = Object.fromEntries(['title','account','check','pay','note','switch'].map(k=>[k,element()]))
+  const fields = Object.fromEntries(['title','account','check','pay','note','switch','early-access'].map(k=>[k,element()]))
   const calls=[], redirects=[]
   const context = { URL, URLSearchParams, setTimeout, document:{getElementById:k=>fields[k]},
     localStorage:{getItem:()=>JSON.stringify({token:'test-token'})},
@@ -22,7 +22,7 @@ async function visit({site=stage, billing={auto_access:false}, offline=false, ch
   vm.createContext(context)
   for (const js of sources) vm.runInContext(js,context)
   await new Promise(resolve=>setImmediate(resolve))
-  return {pay:fields.pay,calls,redirects}
+  return {pay:fields.pay,early:fields['early-access'],calls,redirects}
 }
 const state=mode=>({mode,auto_access:true,amount:6900,currency:'myr'})
 test('staging never falls back to a live payment link when off or unavailable', async()=>{
@@ -51,4 +51,12 @@ test('production keeps the existing manual flow and rejects test billing configu
   const x=await visit({site:production,billing:state('test')})
   assert.equal(x.pay.links.click,undefined)
   assert.equal(x.pay.href,undefined)
+})
+
+test('Early Access qualification stays separate from standard Copilot checkout', async()=>{
+  assert.equal((await visit({site:production,query:'?produk=copilot'})).early.hidden,false)
+  for(const [site,query] of [[stage,'?produk=copilot'],[production,'?produk=marketing'],
+    [production,'?produk=copilot&status=suspended'],[production,'?produk=copilot&bil=berjaya']]){
+    assert.equal((await visit({site,query})).early.hidden,true)
+  }
 })

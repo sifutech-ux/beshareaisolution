@@ -60,3 +60,20 @@ did not grant twice. Stripe issued URLs with /g/pay/ (the browser also supports
 The redirect target on public staging still returned HTTP 404; inbound signed
 webhook delivery into staging and full staging dashboard activation are not
 verified. Direct reconciliation in this exercise was not webhook delivery.
+
+## Read-only production cutover check, 11 December 2026
+
+The Stripe Live Subscriptions All view showed no subscription records. The
+standard monthly BeShare prices are Copilot MYR 49 and Marketing MYR 69; their
+legacy Payment Links are still active. No RM29 plan or link appeared in the
+active Live catalogue and Payment Links list reviewed. BeShare's product access
+check found no paid Copilot or Marketing grants and no Stripe invoice references
+in their access audit. Manual free or suspended access is not a subscription and
+must remain untouched; these findings cannot rule out arrangements kept
+outside BeShare and Stripe.
+
+Keep RM29 Early Access on its separate eligibility route (first 50 paying
+customers, 12 months while eligible/active). A user already approved for RM29
+must not be pushed into RM49 standard checkout. No production switch was made.
+Re-run the Stripe and access check just before any approved live activation,
+because the old links are still active and a new subscription could arrive.

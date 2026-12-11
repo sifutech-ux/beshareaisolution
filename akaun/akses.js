@@ -8,6 +8,8 @@ byId('title').textContent = 'Akses '+name
 try { byId('account').textContent = JSON.parse(localStorage.getItem('beshare-akaun'))?.email || '' } catch {}
 byId('check').href = marketing ? '../marketing/' : '../penasihat/'
 const productionSite = ['https://beshareaisolution.com', 'https://www.beshareaisolution.com'].includes(location.origin)
+const earlyOffer = byId('early-access')
+if (earlyOffer && productionSite && !marketing && !params.has('bil') && params.get('status') !== 'suspended') earlyOffer.hidden = false
 const legacyCheckout = marketing ? 'https://buy.stripe.com/4gMdR167H7rD9Tg9sb8EM01' : 'https://buy.stripe.com/3cIaEP9jT7rD5D0gUD8EM00'
 byId('pay').textContent = 'Langgan '+(marketing ? 'RM69' : 'RM49')+' sebulan'
 if(params.get('status')==='suspended'){
