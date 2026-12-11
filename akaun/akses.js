@@ -1,7 +1,7 @@
 'use strict'
 const params = new URLSearchParams(location.search)
 const marketing = params.get('produk') === 'marketing'
-const source = marketing ? 'marketing' : 'penasihat'
+const loginTarget = marketing ? 'bil-marketing' : 'bil-copilot'
 const byId = id => document.getElementById(id)
 const name = marketing ? 'BeShare AI Marketing' : 'Business Copilot'
 byId('title').textContent = 'Akses '+name
@@ -16,7 +16,7 @@ if(params.get('status')==='suspended'){
   byId('pay').hidden=true
   byId('note').textContent='Akses produk ini digantung. Hubungi BeShare untuk menyemak akaun anda.'
 }
-byId('switch').onclick=()=>{ localStorage.removeItem('beshare-akaun'); location.assign('./?selepas='+source) }
+byId('switch').onclick=()=>{ localStorage.removeItem('beshare-akaun'); location.assign('./?selepas='+loginTarget) }
 
 if (params.get('status') !== 'suspended') {
   const accountOrigin = typeof BeshareAsal !== 'undefined'
@@ -31,7 +31,7 @@ if (params.get('status') !== 'suspended') {
   pay.removeAttribute('href')
   pay.setAttribute('aria-disabled','true')
   if (typeof stored?.token !== 'string' || !stored.token) {
-    pay.href = './?selepas='+source
+    pay.href = './?selepas='+loginTarget
     pay.textContent = 'Log masuk untuk melanggan'
     pay.removeAttribute('aria-disabled')
   } else if (!api) {
