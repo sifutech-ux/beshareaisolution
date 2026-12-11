@@ -48,3 +48,15 @@ is created for accounts with an overriding admin decision.
   refunds/disputes are handled before broad rollout; no new refund logic here.
 - WhatsApp AI OS uses a separate tenant, WhatsApp setup requirement and billing
   flow. This change does not alter its checkout, usage or access.
+
+## Verification evidence, 11 December 2026
+
+Stripe Test mode issued and paid two synthetic hosted sessions using its test
+card: normal Copilot MYR 49 and Marketing MYR 69. Each was reconciled from the
+actual Stripe invoice into a private disposable SQLite database on the VPS.
+The matching product opened only for its synthetic owner; duplicate processing
+did not grant twice. Stripe issued URLs with /g/pay/ (the browser also supports
+/c/pay/). No live pricing, checkout, account grant or data changed.
+The redirect target on public staging still returned HTTP 404; inbound signed
+webhook delivery into staging and full staging dashboard activation are not
+verified. Direct reconciliation in this exercise was not webhook delivery.

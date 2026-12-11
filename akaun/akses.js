@@ -94,7 +94,7 @@ if (params.get('status') !== 'suspended') {
           const url = new URL(result.url)
           const expectedSession = data.mode === 'test' ? 'cs_test_' : 'cs_live_'
           if (url.origin !== 'https://checkout.stripe.com' || url.username || url.password ||
-              !url.pathname.startsWith('/c/pay/'+expectedSession))
+              !['/c/pay/','/g/pay/'].some(prefix => url.pathname.startsWith(prefix+expectedSession)))
             throw new Error('Pautan pembayaran tidak sah.')
           location.assign(url.href)
         } catch (error) {

@@ -33,16 +33,18 @@ test('staging never falls back to a live payment link when off or unavailable', 
   }
 })
 test('staging rejects a live Checkout URL even when the server reported Test mode', async()=>{
-  const x=await visit({billing:state('test'), checkout:'https://checkout.stripe.com/c/pay/cs_live_fixture'})
+  const x=await visit({billing:state('test'), checkout:'https://checkout.stripe.com/g/pay/cs_live_fixture'})
   await x.pay.links.click({preventDefault(){}})
   assert.equal(x.redirects.length,0)
 })
 test('staging reaches only the mapped account API and opens its sandbox checkout', async()=>{
-  const checkout='https://checkout.stripe.com/c/pay/cs_test_fixture'
-  const x=await visit({billing:state('test'),checkout})
-  await x.pay.links.click({preventDefault(){}})
-  assert.deepEqual(x.redirects,[checkout])
-  assert.equal(x.calls.at(-1),'https://akaun-staging.beshareaisolution.com/api/akaun/bil/marketing/checkout')
+  for (const path of ['/c/pay/','/g/pay/']) {
+    const checkout='https://checkout.stripe.com'+path+'cs_test_fixture'
+    const x=await visit({billing:state('test'),checkout})
+    await x.pay.links.click({preventDefault(){}})
+    assert.deepEqual(x.redirects,[checkout])
+    assert.equal(x.calls.at(-1),'https://akaun-staging.beshareaisolution.com/api/akaun/bil/marketing/checkout')
+  }
 })
 test('production keeps the existing manual flow and rejects test billing configuration', async()=>{
   assert.match((await visit({site:production})).pay.href,/^https:\/\/buy\.stripe\.com\//)
