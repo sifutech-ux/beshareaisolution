@@ -232,19 +232,21 @@ class AkaunHandler(BaseHTTPRequestHandler):
 
 
     def _billing_webhook(self, method, raw):
-        from pelanggan_bil import Billing, BillingError, config, schema, verify_event
+        from pelanggan_bil import BillingError, config, schema, verify_event, exchange_webhook
+        from pelanggan_akses import schema as access_schema
         import time
         if method != 'POST':
             _tulis(self, 405, {'ok': False})
             return
         conn = None
         try:
-            cfg = config()
+            cfg = config(None)
             event = verify_event(raw, self.headers.get('Stripe-Signature'), cfg['webhook'], cfg['mode']=='live', time.time())
             conn = self._connect()
+            access_schema(conn)
             schema(conn)
             conn.commit()
-            result = Billing(conn, self._postgres(), cfg).webhook(event)
+            result = exchange_webhook(conn, self._postgres(), event)
             _tulis(self, 200, result)
         except BillingError as error:
             _tulis(self, error.status, {'ok': False, 'error': str(error)})

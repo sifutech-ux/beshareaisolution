@@ -34,7 +34,14 @@
       document.getElementById('copilot-billing-mode').textContent = data.mode === 'test' ? 'Mod ujian — tiada caj sebenar.' : ''
       actions.replaceChildren()
       if (['none', 'canceled', 'incomplete_expired'].includes(data.status)) button(data.trial_available ? 'Cuba 7 hari' : 'Mulakan langganan', 'checkout')
-      if (data.has_customer) button('Urus langganan & invois', 'portal')
+      if (data.has_customer && data.portal_available === true) button('Urus langganan & invois', 'portal')
+      if (data.has_customer && data.mode === 'live' && data.portal_available !== true) {
+        const support = document.createElement('a')
+        support.className = 'butang butang-senyap'
+        support.href = 'mailto:payment@beshareaisolution.com'
+        support.textContent = 'Bantuan invois & pembatalan'
+        actions.appendChild(support)
+      }
       button('Muat semula status', 'refresh')
       const accessNote = data.access_until ? `Akses sehingga ${new Date(data.access_until * 1000).toLocaleDateString('ms-MY')}.` : ''
       note.textContent = data.cancel_at_period_end ? `Pembatalan dijadualkan. ${accessNote}`.trim() : accessNote || 'Status dikemas kini selepas pengesahan Stripe.'

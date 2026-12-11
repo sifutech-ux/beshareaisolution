@@ -16,7 +16,16 @@ def schema(conn):
     cur.execute("""CREATE TABLE IF NOT EXISTS pelanggan_akses (
         owner TEXT NOT NULL REFERENCES pelanggan_akaun(id), product TEXT NOT NULL,
         state TEXT NOT NULL, until_at BIGINT NOT NULL DEFAULT 0, revision INTEGER NOT NULL DEFAULT 1,
-        PRIMARY KEY(owner,product))""")
+        source TEXT NOT NULL DEFAULT 'legacy', PRIMARY KEY(owner,product))""")
+    # Existing grants remain operator-owned. Bootstrap is safe under concurrent Postgres requests.
+    if type(conn).__module__.startswith('sqlite3'):
+        if 'source' not in {row[1] for row in cur.execute('PRAGMA table_info(pelanggan_akses)')}:
+            cur.execute("ALTER TABLE pelanggan_akses ADD COLUMN source TEXT NOT NULL DEFAULT 'legacy'")
+    else:
+        cur.execute("SELECT 1 FROM pg_attribute WHERE attrelid='pelanggan_akses'::regclass "
+                    "AND attname='source' AND NOT attisdropped")
+        if not cur.fetchone():
+            cur.execute("ALTER TABLE pelanggan_akses ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'legacy'")
     cur.execute("""CREATE TABLE IF NOT EXISTS pelanggan_akses_audit (
         id TEXT PRIMARY KEY, owner TEXT NOT NULL, product TEXT NOT NULL, state TEXT NOT NULL,
         until_at BIGINT NOT NULL, actor TEXT NOT NULL, receipt TEXT NOT NULL, at BIGINT NOT NULL)""")
@@ -27,7 +36,7 @@ def schema(conn):
 
 def pending(cur, ph, owner):
     for product in PRODUCTS:
-        cur.execute(f"INSERT INTO pelanggan_akses(owner,product,state) VALUES ({ph},{ph},'pending')",
+        cur.execute(f"INSERT INTO pelanggan_akses(owner,product,state,source) VALUES ({ph},{ph},'pending','default')",
                     (owner, product))
 
 
@@ -112,10 +121,10 @@ def operator(conn, ph, data, body, auth, now):
     if not cur.fetchone():
         return 404, {'error':'Akaun tidak ditemui.'}
     if revision == 0:
-        cur.execute(f"""INSERT INTO pelanggan_akses(owner,product,state,until_at)
-            VALUES ({ph},{ph},{ph},{ph}) ON CONFLICT(owner,product) DO NOTHING""", (owner,product,state,until))
+        cur.execute(f"""INSERT INTO pelanggan_akses(owner,product,state,until_at,source)
+            VALUES ({ph},{ph},{ph},{ph},'admin') ON CONFLICT(owner,product) DO NOTHING""", (owner,product,state,until))
     else:
-        cur.execute(f"""UPDATE pelanggan_akses SET state={ph},until_at={ph},revision=revision+1
+        cur.execute(f"""UPDATE pelanggan_akses SET state={ph},until_at={ph},revision=revision+1,source='admin'
             WHERE owner={ph} AND product={ph} AND revision={ph}""", (state,until,owner,product,revision))
     if cur.rowcount != 1:
         conn.rollback()
@@ -124,6 +133,40 @@ def operator(conn, ph, data, body, auth, now):
                 (secrets.token_hex(16),owner,product,state,until,str(data['actor']),receipt if until else '',int(now)))
     conn.commit()
     return 200, {'ok':True}
+
+
+def stripe_checkout_eligible(conn, ph, owner, product, mode):
+    cur = conn.cursor()
+    cur.execute(f"""SELECT state,source FROM pelanggan_akses WHERE owner={ph} AND product={ph}""",
+                (owner,product))
+    row = cur.fetchone()
+    if not row:
+        return False
+    state, source = row
+    if source == 'stripe_' + mode:
+        return state in ('paid','pending')
+    if state != 'pending' or source not in ('default','legacy'):
+        return False
+    cur.execute(f'SELECT 1 FROM pelanggan_akses_audit WHERE owner={ph} AND product={ph}', (owner,product))
+    return not cur.fetchone()
+
+
+def sync_stripe(conn, postgres, owner, product, until, now, mode, confirmed):
+    """Update only Stripe-managed or untouched pending grants in the billing transaction."""
+    if product not in PRODUCTS or mode not in ('test', 'live'):
+        raise ValueError('Invalid Stripe grant namespace')
+    ph = '%s' if postgres else '?'
+    cur = conn.cursor()
+    source = 'stripe_' + mode
+    state = 'paid' if until > now else 'pending'
+    # Old registrations defaulted to pending without an audit entry; operator decisions are never overwritten.
+    cur.execute(f"""UPDATE pelanggan_akses SET state={ph},until_at={ph},revision=revision+1,source={ph}
+        WHERE owner={ph} AND product={ph} AND
+        (source={ph} OR (state='pending' AND source IN ('legacy','default') AND {ph}='paid' AND {ph}=1 AND
+        NOT EXISTS (SELECT 1 FROM pelanggan_akses_audit a WHERE a.owner=pelanggan_akses.owner
+        AND a.product=pelanggan_akses.product))) AND
+        ({ph}=1 OR {ph}<=until_at) AND (state<>{ph} OR until_at<>{ph})""",
+        (state, until, source, owner, product, source, state, int(confirmed), int(confirmed), until, state, until))
 
 
 def reset(conn, ph, data, now, clean, hash_password):
