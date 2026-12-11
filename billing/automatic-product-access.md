@@ -83,3 +83,7 @@ Stripe PaymentIntents, covering the invoice amount paid. Manual out-of-band
 marks, external payment records, partial allocations and wrong-mode records
 must not grant automatic access. This is distinct from handling later refunds,
 disputes and credits, which remain a release decision.
+
+## Billing after purchase
+
+Each product has a separate Stripe Customer binding. Copilot’s portal cannot manage a Marketing subscription for the same BeShare login. The launch copy explicitly routes Marketing invoice, payment-method and renewal-cancellation requests to the existing payment support mailbox; do not describe this as self-service. Confirm ownership and an operational response route before switching public checkout. Before offering Marketing self-service, exercise one sandbox login with both plans, each correct portal customer and return URL, and cancellation of Marketing only without touching Copilot. Keep customer portal subscription price and quantity changes disabled unless separately designed and tested.
