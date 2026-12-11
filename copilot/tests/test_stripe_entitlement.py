@@ -20,10 +20,13 @@ class StripeRecords:
             'items': {'data': [{'price': 'price_product', 'quantity': 1,
                 'current_period_start': NOW, 'current_period_end': NOW + PERIOD}]}}
         self.checkout = {'id': 'cs_a', 'subscription': 'sub_a', 'status': 'complete', 'customer': 'cus_a'}
-        self.invoice = {'status': 'paid', 'amount_paid': 6900, 'currency': 'myr',
+        self.invoice = {'id':'in_a','status': 'paid', 'amount_paid': 6900, 'currency': 'myr',
+            'payments': {'has_more':False,'data':[{'id':'inpay_a','invoice':'in_a',
+                'livemode':False,'currency':'myr','status':'paid','amount_paid':6900,
+                'payment':{'type':'payment_intent','payment_intent':'pi_a'}}]},
             'customer': 'cus_a', 'subscription': 'sub_a', 'lines': {'data': [
                 {'price': 'price_product', 'period': {'end': NOW + PERIOD}}]}}
-    def call(self, path, *args):
+    def call(self, path, *args, **kwargs):
         return {'subscriptions/sub_a': self.subscription, 'checkout/sessions/cs_a': self.checkout,
                 'invoices/in_a': self.invoice}[path]
 
@@ -145,6 +148,26 @@ class StripeEntitlements(unittest.TestCase):
             self.assertTrue(exchange_webhook(self.conn,False,verified)['ok'])
         self.assertEqual(self.grant()[0], 'paid')
         self.assertEqual(self.grant('copilot')[0], 'pending')
+
+    def test_manual_paid_invoice_or_mismatched_or_partial_collection_does_not_grant(self):
+        invoice = self.stripe.invoice
+        payment = invoice['payments']['data'][0]
+        fields = [
+            (invoice,'paid_out_of_band',True),
+            (invoice,'payments',{'has_more':False,'data':[]}),
+            (payment,'amount_paid',1000),
+            (payment,'livemode',True),
+            (payment,'invoice','in_other'),
+            (payment,'payment',{'type':'payment_record','payment_record':'payrec_manual'}),
+        ]
+        for i,(obj,key,value) in enumerate(fields):
+            old = obj.get(key)
+            obj[key] = value
+            self.event('evt_uncollected'+str(i))
+            self.assertEqual(self.grant()[0], 'pending')
+            obj[key] = old
+        self.event('evt_collected')
+        self.assertEqual(self.grant()[0], 'paid')
 
     def test_copilot_path_and_disabled_feature(self):
         self.use_product('copilot')

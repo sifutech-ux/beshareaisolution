@@ -77,3 +77,9 @@ customers, 12 months while eligible/active). A user already approved for RM29
 must not be pushed into RM49 standard checkout. No production switch was made.
 Re-run the Stripe and access check just before any approved live activation,
 because the old links are still active and a new subscription could arrive.
+
+Production preflight: matching invoices must have paid Invoice Payments tied to
+Stripe PaymentIntents, covering the invoice amount paid. Manual out-of-band
+marks, external payment records, partial allocations and wrong-mode records
+must not grant automatic access. This is distinct from handling later refunds,
+disputes and credits, which remain a release decision.

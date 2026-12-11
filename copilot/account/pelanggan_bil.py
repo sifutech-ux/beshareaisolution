@@ -97,7 +97,7 @@ class Stripe:
     def __init__(self, cfg):
         self.cfg = cfg
 
-    def call(self, path, values=None, key=None):
+    def call(self, path, values=None, key=None, *, invoice_payments=False):
         if not re.fullmatch(r'[a-z_/]+(?:/[A-Za-z0-9_]+)?', path):
             raise BillingError('Permintaan pembayaran tidak sah.')
         headers = {'Authorization': 'Bearer ' + self.cfg['key'], 'Stripe-Version': VERSION}
@@ -105,7 +105,10 @@ class Stripe:
             if not key:
                 raise BillingError('Kunci permintaan diperlukan.')
             headers.update({'Idempotency-Key': key, 'Content-Type': 'application/x-www-form-urlencoded'})
-        req = urllib.request.Request('https://api.stripe.com/v1/' + path,
+        if invoice_payments and (values is not None or not re.fullmatch(r'invoices/in_[A-Za-z0-9]+', path)):
+            raise BillingError('Permintaan pembayaran tidak sah.')
+        suffix = '?' + urllib.parse.urlencode({'expand[]':'payments'}) if invoice_payments else ''
+        req = urllib.request.Request('https://api.stripe.com/v1/' + path + suffix,
             data=None if values is None else urllib.parse.urlencode(values).encode(), headers=headers)
         try:
             # Stripe API is a fixed TLS endpoint. Never follow a redirect with its credential.
@@ -304,7 +307,7 @@ class Billing:
         confirmed_paid = False
         invoice_id = object_id(sub.get('latest_invoice'),'in')
         if invoice_id and status == 'active':
-            invoice = self.stripe.call('invoices/'+invoice_id)
+            invoice = self.stripe.call('invoices/'+invoice_id, invoice_payments=True) if self.cfg.get('auto_access') else self.stripe.call('invoices/'+invoice_id)
             parent = ((invoice.get('parent') or {}).get('subscription_details') or {}).get('subscription')
             if (invoice.get('status') == 'paid' and object_id(invoice.get('customer'),'cus') == row['customer']
                     and object_id(parent or invoice.get('subscription'),'sub') == subscription):
@@ -316,8 +319,7 @@ class Billing:
                     and int((line.get('period') or {}).get('end') or 0) == period_end]
                 confirmed_paid = bool(matching and period_end > period_start and (
                     not self.cfg.get('auto_access') or
-                    (invoice.get('currency') == 'myr' and type(invoice.get('amount_paid')) is int
-                     and invoice['amount_paid'] > 0)))
+                    stripe_collected(invoice, invoice_id, self.cfg['mode']=='live')))
                 if confirmed_paid and period_end > paid_until:
                     paid_until, start = period_end, period_start
         trial_end = int(sub.get('trial_end') or 0)
@@ -392,6 +394,39 @@ def exchange_webhook(conn, postgres, event):
             raise BillingError('Padanan pelanggan Stripe tidak unik.', 409)
         return {'ok':True,'ignored':True}
     return Billing(conn, postgres, config(matches[0])).webhook(event)
+
+
+def stripe_collected(invoice, invoice_id, live):
+    """Count Stripe-processed funds; a manual Paid mark or payment record is not proof."""
+    total = invoice.get('amount_paid')
+    if (invoice.get('id') != invoice_id or invoice.get('currency') != 'myr'
+            or type(total) is not int or total <= 0 or invoice.get('paid_out_of_band') is True):
+        return False
+    payments = invoice.get('payments')
+    if not isinstance(payments, dict) or payments.get('has_more') is not False:
+        return False
+    entries = payments.get('data')
+    if not isinstance(entries, list):
+        return False
+    seen = set()
+    captured = 0
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        part = entry.get('amount_paid')
+        payment = entry.get('payment')
+        if not isinstance(payment, dict):
+            continue
+        pi = object_id(payment.get('payment_intent'),'pi')
+        record = object_id(entry.get('id'),'inpay')
+        if (not record or record in seen or entry.get('invoice') != invoice_id or
+                entry.get('status') != 'paid' or entry.get('currency') != 'myr' or
+                entry.get('livemode') is not live or payment.get('type') != 'payment_intent' or
+                not pi or type(part) is not int or part <= 0):
+            continue
+        seen.add(record)
+        captured += part
+    return captured >= total
 
 
 def object_id(value, prefix):
