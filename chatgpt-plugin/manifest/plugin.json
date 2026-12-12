@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "beshare-ai",
+  "version": "0.1.0",
+  "description": "Bandingkan pakej BeShare dan kira prestasi kempen dengan angka yang anda berikan.",
+  "author": { "name": "BeShare AI Solution", "url": "https://beshareaisolution.com" },
+  "homepage": "https://beshareaisolution.com",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "BeShare AI",
+        "shortDescription": "Banding pakej BeShare dan kira prestasi kempen",
+        "longDescription": "Semak harga dan syarat pakej BeShare. Gunakan angka kempen sendiri untuk mengira pulangan belanja iklan, kos setiap pertanyaan dan kadar klik.",
+        "developerName": "BeShare AI Solution",
+        "websiteURL": "https://beshareaisolution.com",
+        "capabilities": ["Read"],
+        "defaultPrompt": [
+          "Saya nak AI balas WhatsApp pelanggan. Berapa kos permulaan dan bulanannya?",
+          "Saya belanja RM200 dan dapat RM800 jualan serta 20 pertanyaan. Kira prestasi kempen saya."
+        ]
+      }
+    }
+  }
+}
