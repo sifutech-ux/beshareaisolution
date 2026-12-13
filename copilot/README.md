@@ -48,3 +48,9 @@ not be used to release the current router on its own.
 5. If needed, roll back frontend first, then restore the previous account image/Compose override. Leave the two additive tables in place to preserve saved work; do not drop them as part of routine rollback.
 
 Live AI tone and microphone transcription quality require a real post-release session. The local synthetic preview proves UI wiring and confirmation flow, not live model quality.
+
+## Edit senarai harga
+
+The Utama shortcut handles one selected, horizontal-grid price column at a time in a clear JPG, PNG or WebP (up to 8 MB and 12 MP). Select the two corners including the top and bottom grid lines, but not the header. OCR only proposes original amounts; check them against the picture, deselect uncertain rows, then preview and download a separate PNG. Unruled tables, curved text, blurry input, and stylized backgrounds are outside the first release.
+
+Pictures and OCR results are not sent to BeShare or stored in the account. The browser downloads four version-pinned, SHA-384-verified OCR program/model files from jsDelivr on demand; those downloads use no BeShare credentials. Recognition runs in a temporary browser worker; closing the dialog clears the local working image. If OCR cannot run, use manual values for the detected nonempty rows. No backend, credentials or Stripe deployment is needed. Revert the static frontend commit to roll back.
