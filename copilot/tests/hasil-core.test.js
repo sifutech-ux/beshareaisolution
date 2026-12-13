@@ -19,3 +19,6 @@ test('guided outcomes preserve user detail and avoid invented sales or promotion
   assert.match(startPrompt('pelan','Ada 2 jam',null),/semak dan sahkan/)
   assert.match(reviewText({minggu:'2026-11-09',dibuat:'Promosi'}),/Belum dinyatakan/)
 })
+
+// Run price-editor regressions in the existing Copilot browser-helper CI step.
+require("./harga-core.test.js");

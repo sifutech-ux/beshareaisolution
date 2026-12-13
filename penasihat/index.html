@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="../styles.css?v=20260929" />
     <link rel="stylesheet" href="penasihat.css?v=20261127-aurora-v2" />
     <link rel="stylesheet" href="bijak.css?v=20261113voice2" />
+    <link rel="stylesheet" href="harga.css?v=20261213-editor" />
     <link rel="stylesheet" href="hasil.css?v=20261114a" />
     <link rel="stylesheet" href="../assets/aurora-app.css?v=20261125-1" />
     <link rel="stylesheet" href="../assets/brand.css?v=20261127-aurora-v2" />
@@ -164,7 +165,7 @@
                 <button type="button" data-hasil-mula="pelan"><span class="hasil-nombor">02</span><strong>Susun minggu ini</strong><span>Langkah kecil yang sesuai dengan masa dan matlamat anda.</span><b aria-hidden="true">↗</b></button>
                 <button type="button" data-hasil-mula="angka"><span class="hasil-nombor">03</span><strong>Fahami angka</strong><span>Semak hasil dan kos yang telah anda rekodkan.</span><b aria-hidden="true">↗</b></button>
               </div>
-              <div class="hasil-pintasan"><button class="pautan-kecil" type="button" data-hasil-koleksi>Koleksi draf & ringkasan</button><button class="pautan-kecil" type="button" id="hasil-buka-semakan">Semak kemajuan minggu ini</button></div>
+              <div class="hasil-pintasan"><button class="pautan-kecil" type="button" id="harga-open">Edit senarai harga</button><button class="pautan-kecil" type="button" data-hasil-koleksi>Koleksi draf & ringkasan</button><button class="pautan-kecil" type="button" id="hasil-buka-semakan">Semak kemajuan minggu ini</button></div>
             </section>
             <article class="kad kad-fokus"><p class="eyebrow">Fokus hari ini</p><div id="fokus-hari" aria-live="polite"><p>Memuat fokus daripada akaun…</p></div></article>
             <div class="papan">
@@ -420,6 +421,34 @@
       <section class="hasil-editor-panel"><p id="hasil-editor-kosong">Pilih draf, atau simpan jawapan pemasaran daripada perbualan anda.</p><form id="hasil-editor" class="hasil-form" hidden><p class="eyebrow" id="hasil-editor-jenis">DRAF PEMASARAN</p><label>Nama draf<input id="hasil-editor-tajuk" maxlength="100" required></label><div class="hasil-dua"><label>Saluran<select id="hasil-editor-saluran"><option>WhatsApp</option><option>Facebook</option><option>Instagram</option><option>TikTok</option><option>Lain</option></select></label><label>Status<select id="hasil-editor-status"><option value="draf">Draf</option><option value="digunakan">Sudah digunakan</option><option value="arkib">Arkib</option></select></label></div><label>Kandungan<textarea id="hasil-editor-kandungan" rows="11" maxlength="8000" required></textarea></label><div class="hasil-aksi"><button class="butang butang-utama" type="submit" id="hasil-editor-simpan">Simpan dalam akaun</button><button class="butang butang-senyap" type="button" id="hasil-editor-salin">Salin kandungan</button><button class="butang butang-senyap" type="button" id="hasil-editor-batal">Batalkan suntingan</button></div><p id="hasil-editor-nota" role="status"></p><section id="hasil-editor-konflik" hidden><h3>Salinan akaun yang lebih baharu</h3><p class="hasil-teks" id="hasil-editor-perbandingan"></p><button class="butang butang-senyap" type="button" id="hasil-editor-guna">Guna salinan akaun</button></section></form></section></div></dialog>
     <dialog class="hasil-dialog hasil-dialog-kecil" id="hasil-suara-dialog" aria-labelledby="hasil-suara-heading"><div class="hasil-dialog-kepala"><div><p class="eyebrow">DARIPADA PERBUALAN KEPADA TINDAKAN</p><h2 id="hasil-suara-heading">Semak sesi suara</h2></div><button type="button" class="hasil-tutup" data-hasil-tutup="hasil-suara-dialog" aria-label="Tutup ringkasan suara">×</button></div>
       <p id="hasil-suara-keterangan">Semak transkrip sebelum menjana ringkasan. Ringkasan menggunakan kuota nasihat AI anda.</p><details><summary>Semak atau betulkan transkrip</summary><label class="hasil-form">Transkrip sesi<textarea id="hasil-suara-transkrip" rows="8" maxlength="20000"></textarea></label></details><p class="hasil-nota">Transkrip sementara tidak dimasukkan ke sejarah sembang dan hilang selepas muat semula atau sesi baharu. Untuk menyimpan hasilnya, pilih Simpan ringkasan selepas menjana.</p><button class="butang butang-utama" type="button" id="hasil-suara-jana">Jana ringkasan & cadangan</button><p id="hasil-suara-status" role="status"></p><div id="hasil-suara-jawapan" class="hasil-teks"></div></dialog>
+    <dialog id="harga-dialog" aria-labelledby="harga-title">
+      <div class="harga-head"><h2 id="harga-title">Edit senarai harga</h2><button type="button" id="harga-close" class="butang butang-senyap">Tutup</button></div>
+      <p>Gunakan gambar JPG, PNG atau WebP yang jelas, dengan garisan mendatar antara baris. Gambar diproses pada peranti anda, bukan dimuat naik.</p>
+      <label>Pilih gambar <input id="harga-file" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+      <p id="harga-status" role="status" aria-live="polite"></p>
+      <section id="harga-step" hidden>
+        <p id="harga-pilih">Pada gambar, tekan penjuru kiri atas dan kanan bawah bagi <strong>lajur harga sahaja</strong>, tanpa tajuk. Sertakan garis atas dan bawah jadual.</p>
+        <canvas id="harga-select" aria-describedby="harga-pilih" aria-label="Gambar asal untuk memilih lajur"></canvas>
+        <div class="harga-controls">
+          <button type="button" id="harga-reset" class="butang butang-senyap">Pilih semula lajur</button>
+          <button type="button" id="harga-scan" class="butang butang-utama" disabled>Baca harga</button>
+        </div>
+      </section>
+      <section id="harga-review" hidden>
+        <h3>Semak harga asal dan baharu</h3>
+        <p>Padankan dengan gambar asal. Baris kosong kekal kosong. Betulkan bacaan yang tersilap atau nyahpilih baris yang tak mahu diubah.</p>
+        <div class="harga-controls">
+          <label>Perubahan <select id="harga-op"><option value="add">Tambah</option><option value="subtract">Tolak</option></select></label>
+          <label>Amaun (RM) <input id="harga-amount" type="text" inputmode="decimal" value="3.00" maxlength="12" /></label>
+        </div>
+        <table><thead><tr><th>Baris</th><th>Ubah</th><th>Asal (RM)</th><th>Baharu (RM)</th></tr></thead><tbody id="harga-rows"></tbody></table>
+        <div class="harga-controls"><button type="button" id="harga-preview-button" class="butang butang-utama">Lihat pratonton</button></div>
+        <canvas id="harga-output" aria-label="Pratonton gambar dengan harga baharu" hidden></canvas>
+        <button type="button" id="harga-download" class="butang butang-utama" hidden>Muat turun PNG</button>
+      </section>
+    </dialog>
+    <script src="harga-core.js?v=20261213-editor" defer></script>
+    <script src="harga.js?v=20261213-editor" defer></script>
     <script src="hasil-core.js?v=20261114a" defer></script>
     <script src="hasil.js?v=20261114a" defer></script>
     <script src="bijak.js?v=20261124live1" defer></script>

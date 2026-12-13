@@ -1,0 +1,17 @@
+#harga-dialog { width:min(52rem,calc(100% - 1rem)); max-height:calc(100dvh - 1rem); padding:clamp(.85rem,3vw,1.6rem); background:var(--panel,#171127); color:var(--text,#f7f2ff); border:1px solid #8574a5; border-radius:1.2rem; overflow:auto }
+#harga-dialog::backdrop { background:#080515b8 }
+#harga-dialog .harga-head,#harga-dialog .harga-controls { display:flex; flex-wrap:wrap; gap:.7rem; align-items:end; justify-content:space-between }
+#harga-dialog .harga-head { align-items:center }
+#harga-dialog h2,#harga-dialog p { margin:.4rem 0 }
+#harga-dialog label { display:grid; gap:.28rem }
+#harga-dialog .harga-controls { justify-content:start; margin:.65rem 0 }
+#harga-dialog input,#harga-dialog select { max-width:100%; font:inherit; color:inherit; background:transparent; border:1px solid #8574a5; border-radius:.45rem; padding:.45rem }
+#harga-dialog select option { color:#181122 }
+#harga-dialog input[type=text] { width:8.5rem }
+#harga-dialog canvas { display:block; max-width:100%; height:auto; margin:.7rem auto; background:white; border:1px solid #8574a5 }
+#harga-select { cursor:crosshair; touch-action:manipulation }
+#harga-dialog table { width:100%; margin:.65rem 0; border-collapse:collapse; text-align:left; font-variant-numeric:tabular-nums }
+#harga-dialog th,#harga-dialog td { padding:.35rem; border-bottom:1px solid #8574a563 }
+#harga-dialog [hidden] { display:none!important }
+html[data-tema=cerah] #harga-dialog { background:#fff; color:#24163a }
+@media(prefers-color-scheme:light) { html[data-tema=sistem] #harga-dialog { background:#fff; color:#24163a } }
