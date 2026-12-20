@@ -520,6 +520,8 @@ function lukis() {
   const emel = sesiAkaun()?.email
   ringkas.textContent = `${keadaan.nama} · ${PERINGKAT[keadaan.peringkat] || ''}${emel ? ` · ${emel}` : ''}`
   log.replaceChildren()
+  const visual = window.BeshareChatVisual
+  visual?.begin(log, keadaan.mesej)
   for (const item of keadaan.mesej) {
     const balon = document.createElement('article')
     balon.className = `gelembung gelembung--${item.dari === 'klien' ? 'klien' : 'penasihat'}`
@@ -572,6 +574,7 @@ function lukis() {
       balon.append(aksi)
     }
     log.append(balon)
+    visual?.after(log, item)
   }
   if (diHujung) log.scrollTop = log.scrollHeight
   else log.scrollTop = kedudukan
@@ -579,6 +582,7 @@ function lukis() {
 }
 
 function lupusSesi() {
+  window.BeshareChatVisual?.reset()
   BeshareHasil.reset()
   BeshareBijak.reset()
   try { localStorage.removeItem(AKAUN_KUNCI) } catch { /* sesi sudah tiada */ }
@@ -1842,6 +1846,7 @@ cakap.addEventListener('click', () => {
 document.getElementById('mesej').addEventListener('submit', (event) => {
   event.preventDefault()
   const teks = tulis.value.replace(/\s+/g, ' ').trim()
+  if (window.BeshareChatVisual?.submit(teks)) return
   hantarTeks(teks, false)
 })
 document.getElementById('cuba-lagi').addEventListener('click', () => {
