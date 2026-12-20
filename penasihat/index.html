@@ -23,6 +23,9 @@
     <link rel="stylesheet" href="../styles.css?v=20260929" />
     <link rel="stylesheet" href="penasihat.css?v=20261127-aurora-v2" />
     <link rel="stylesheet" href="bijak.css?v=20261113voice2" />
+    <link rel="stylesheet" href="studio-visual.css?v=1" />
+    <link rel="stylesheet" href="studio-layers.css?v=1" />
+    <link rel="stylesheet" href="chat-visual.css?v=2" />
     <link rel="stylesheet" href="harga.css?v=20261213-editor" />
     <link rel="stylesheet" href="hasil.css?v=20261114a" />
     <link rel="stylesheet" href="../assets/aurora-app.css?v=20261125-1" />
@@ -165,7 +168,7 @@
                 <button type="button" data-hasil-mula="pelan"><span class="hasil-nombor">02</span><strong>Susun minggu ini</strong><span>Langkah kecil yang sesuai dengan masa dan matlamat anda.</span><b aria-hidden="true">↗</b></button>
                 <button type="button" data-hasil-mula="angka"><span class="hasil-nombor">03</span><strong>Fahami angka</strong><span>Semak hasil dan kos yang telah anda rekodkan.</span><b aria-hidden="true">↗</b></button>
               </div>
-              <div class="hasil-pintasan"><button class="pautan-kecil" type="button" id="harga-open">Edit senarai harga</button><button class="pautan-kecil" type="button" data-hasil-koleksi>Koleksi draf & ringkasan</button><button class="pautan-kecil" type="button" id="hasil-buka-semakan">Semak kemajuan minggu ini</button></div>
+              <div class="hasil-pintasan"><button class="pautan-kecil" type="button" id="sv-open">Studio Visual</button><button class="pautan-kecil" type="button" id="harga-open">Edit senarai harga</button><button class="pautan-kecil" type="button" data-hasil-koleksi>Koleksi draf & ringkasan</button><button class="pautan-kecil" type="button" id="hasil-buka-semakan">Semak kemajuan minggu ini</button></div>
             </section>
             <article class="kad kad-fokus"><p class="eyebrow">Fokus hari ini</p><div id="fokus-hari" aria-live="polite"><p>Memuat fokus daripada akaun…</p></div></article>
             <div class="papan">
@@ -234,6 +237,14 @@
             <div class="hasil-toolbar"><button type="button" class="butang butang-senyap" data-hasil-koleksi>Koleksi draf & ringkasan</button><button type="button" class="butang butang-senyap" id="hasil-suara-sambung" hidden>Semak sesi suara terakhir</button></div>
             <div id="log" class="log" aria-live="polite"></div>
             <form id="mesej" class="mesej">
+              <div id="cv-controls" class="cv-controls" hidden>
+                <button type="button" id="cv-plus" class="cv-plus" aria-label="Tambah ke mesej" aria-expanded="false" aria-controls="cv-options">+</button>
+                <div id="cv-options" class="cv-options" hidden>
+                  <button type="button" id="cv-add">Tambah gambar</button>
+                  <button type="button" id="cv-create">Cipta gambar</button>
+                </div>
+                <input type="file" id="cv-file" accept="image/jpeg,image/png,image/webp" hidden>
+              </div>
               <label class="sr" for="tulis">Mesej kepada penasihat</label>
               <textarea id="tulis" maxlength="600" rows="1" enterkeyhint="send" placeholder="Tulis mesej…"></textarea>
               <div class="mesej-aksi">
@@ -241,6 +252,13 @@
                 <button type="submit" id="hantar" aria-label="Hantar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h12M13 6l6 6-6 6"/></svg></button>
               </div>
             </form>
+            <div id="cv-draft" class="cv-draft" hidden aria-label="Gambar dalam draf">
+              <img id="cv-thumb" alt="Pratonton lampiran" hidden>
+              <span id="cv-draft-label"></span>
+              <button type="button" id="cv-remove" class="pautan-kecil">Buang</button>
+            </div>
+            <p id="cv-note" class="cv-note" hidden>Gambar dihantar kepada pembekal AI hanya apabila anda menekan Hantar. Gambar dalam chat ini tidak disimpan selepas halaman dimuat semula.</p>
+            <p id="cv-status" class="cv-note cv-status" role="status" aria-live="polite" hidden></p>
             <p id="status" class="status" role="status"></p>
             <button type="button" id="cuba-lagi" class="butang butang-senyap" hidden>Cuba lagi</button>
             <p class="nota">Akaun ini ingat perniagaan dan langkah minggu ini. Penasihat ini bantu fikir perniagaan. Cukai, undang-undang, dan SSM perlu dirujuk kepada orang yang berkelayakan.</p>
@@ -421,6 +439,71 @@
       <section class="hasil-editor-panel"><p id="hasil-editor-kosong">Pilih draf, atau simpan jawapan pemasaran daripada perbualan anda.</p><form id="hasil-editor" class="hasil-form" hidden><p class="eyebrow" id="hasil-editor-jenis">DRAF PEMASARAN</p><label>Nama draf<input id="hasil-editor-tajuk" maxlength="100" required></label><div class="hasil-dua"><label>Saluran<select id="hasil-editor-saluran"><option>WhatsApp</option><option>Facebook</option><option>Instagram</option><option>TikTok</option><option>Lain</option></select></label><label>Status<select id="hasil-editor-status"><option value="draf">Draf</option><option value="digunakan">Sudah digunakan</option><option value="arkib">Arkib</option></select></label></div><label>Kandungan<textarea id="hasil-editor-kandungan" rows="11" maxlength="8000" required></textarea></label><div class="hasil-aksi"><button class="butang butang-utama" type="submit" id="hasil-editor-simpan">Simpan dalam akaun</button><button class="butang butang-senyap" type="button" id="hasil-editor-salin">Salin kandungan</button><button class="butang butang-senyap" type="button" id="hasil-editor-batal">Batalkan suntingan</button></div><p id="hasil-editor-nota" role="status"></p><section id="hasil-editor-konflik" hidden><h3>Salinan akaun yang lebih baharu</h3><p class="hasil-teks" id="hasil-editor-perbandingan"></p><button class="butang butang-senyap" type="button" id="hasil-editor-guna">Guna salinan akaun</button></section></form></section></div></dialog>
     <dialog class="hasil-dialog hasil-dialog-kecil" id="hasil-suara-dialog" aria-labelledby="hasil-suara-heading"><div class="hasil-dialog-kepala"><div><p class="eyebrow">DARIPADA PERBUALAN KEPADA TINDAKAN</p><h2 id="hasil-suara-heading">Semak sesi suara</h2></div><button type="button" class="hasil-tutup" data-hasil-tutup="hasil-suara-dialog" aria-label="Tutup ringkasan suara">×</button></div>
       <p id="hasil-suara-keterangan">Semak transkrip sebelum menjana ringkasan. Ringkasan menggunakan kuota nasihat AI anda.</p><details><summary>Semak atau betulkan transkrip</summary><label class="hasil-form">Transkrip sesi<textarea id="hasil-suara-transkrip" rows="8" maxlength="20000"></textarea></label></details><p class="hasil-nota">Transkrip sementara tidak dimasukkan ke sejarah sembang dan hilang selepas muat semula atau sesi baharu. Untuk menyimpan hasilnya, pilih Simpan ringkasan selepas menjana.</p><button class="butang butang-utama" type="button" id="hasil-suara-jana">Jana ringkasan & cadangan</button><p id="hasil-suara-status" role="status"></p><div id="hasil-suara-jawapan" class="hasil-teks"></div></dialog>
+    <dialog id="sv-dialog" class="hasil-dialog" aria-labelledby="sv-heading">
+      <div class="hasil-dialog-kepala"><div><p class="eyebrow">BESHARE BUSINESS COPILOT</p><h2 id="sv-heading">Studio Visual</h2><p>Cipta visual produk dan poster yang sedia dikongsi.</p></div><button id="sv-close" class="hasil-tutup" type="button" aria-label="Tutup Studio Visual">×</button></div>
+      <div class="sv-layout">
+        <form class="hasil-form sv-tools" id="sv-form">
+          <div class="hasil-dua"><label>Tindakan<select id="sv-mode"><option value="create">Cipta gambar</option><option value="edit">Edit gambar</option></select></label>
+          <label>Saiz<select id="sv-ratio"><option value="1:1">Petak · 1:1</option><option value="4:5">Feed · 4:5</option><option value="9:16">Story · 9:16</option></select></label></div>
+          <label>Jenis visual<select id="sv-kind"><option value="poster">Poster promosi</option><option value="product">Visual produk</option></select></label>
+          <label id="sv-photo-label" hidden>Gambar asal<input id="sv-photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+          <label id="sv-brief-label"><span>Apa yang anda nak hasilkan?</span><textarea id="sv-brief" maxlength="600" rows="3" required placeholder="Contoh: Latte ais, cahaya pagi, latar coklat gelap."></textarea></label>
+          <p class="hasil-nota" id="sv-limit"></p>
+          <div class="hasil-aksi"><button type="submit" class="butang butang-utama" id="sv-generate">Jana visual</button><button type="button" class="pautan-kecil" id="sv-demo">Cuba contoh poster</button></div>
+          <p id="sv-status" role="status"></p>
+          <button type="button" class="pautan-kecil" id="svl-open">Sunting poster berlapis</button>
+          <button type="button" class="pautan-kecil" id="sv-prices">Buka Edit senarai harga</button>
+        </form>
+        <section class="sv-stage" aria-label="Pratonton dan kandungan poster">
+          <div class="sv-art"><p id="sv-empty">Visual anda akan muncul di sini.</p><canvas id="sv-canvas" width="1080" height="1080" aria-label="Pratonton visual" hidden></canvas></div>
+          <div class="hasil-form" id="sv-layer" hidden><p class="eyebrow">TEKS & LOGO · TIDAK MENJANA SEMULA</p>
+          <label>Tajuk<input id="sv-title" maxlength="48" placeholder="Contoh: Latte Ais"></label>
+          <div class="hasil-dua"><label>Harga / label<input id="sv-price" maxlength="24" placeholder="Contoh: RM8.00"></label><label>Logo (pilihan)<input id="sv-logo" type="file" accept="image/png,image/jpeg,image/webp"></label></div>
+          <label>Ajakan bertindak<input id="sv-cta" maxlength="35" placeholder="Contoh: Tempah di WhatsApp"></label>
+          <button type="button" class="butang butang-utama" id="sv-download">Muat turun PNG</button></div>
+        </section>
+      </div>
+    </dialog>
+    <dialog id="svl-dialog" class="hasil-dialog" aria-labelledby="svl-heading">
+      <div class="hasil-dialog-kepala"><div><p class="eyebrow">STUDIO VISUAL · UJIAN</p><h2 id="svl-heading">Sunting poster berlapis</h2><p>Letak gambar, teks dan logo secara berasingan. Suntingan di sini diproses pada peranti, tanpa panggilan AI.</p></div><button id="svl-close" type="button" class="hasil-tutup" aria-label="Tutup sunting poster">×</button></div>
+      <div class="svl-layout">
+        <section class="hasil-form">
+          <div class="hasil-aksi"><button id="svl-demo-combo" type="button" class="pautan-kecil">Contoh combo</button><button id="svl-demo-gift" type="button" class="pautan-kecil">Contoh hadiah</button><button id="svl-new" type="button" class="pautan-kecil">Poster kosong</button></div>
+          <form id="svl-copy" class="hasil-form">
+            <label>Tajuk<input id="svl-title" maxlength="96"></label>
+            <label>Baris kedua (pilihan)<input id="svl-sub" maxlength="96"></label>
+            <label>Nama hadiah (pilihan)<input id="svl-gift" maxlength="42" placeholder="Nama ini digunakan dalam ayat tawaran dan lencana"></label>
+            <label>Font tajuk<select id="svl-font"><option value="serif">Serif elegan</option><option value="sans">Sans moden</option></select></label>
+            <button type="submit" class="butang butang-senyap">Semak suntingan teks</button>
+          </form>
+          <details><summary>Foto produk, kotak, logo dan latar</summary>
+            <p>Guna PNG/WebP telus untuk produk dan kotak, atau foto biasa jika mahu bingkai segi empat. Latar ialah gambar berasingan, bukan poster dengan teks sedia ada.</p>
+            <label>Pasangan produk<select id="svl-slot"><option value="0">Produk 1</option><option value="1">Produk 2</option><option value="2">Produk 3</option><option value="3">Produk 4</option></select></label>
+            <label>Foto produk<input id="svl-photo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+            <label>Foto kotak (pilihan)<input id="svl-box" type="file" accept="image/png,image/jpeg,image/webp"></label>
+            <div class="hasil-aksi"><button id="svl-pair" type="button" class="butang butang-senyap">Semak pasangan foto</button><button id="svl-toggle" type="button" class="butang butang-senyap">Sorok / pulihkan pasangan</button></div>
+            <label>Tukar logo<input id="svl-logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+            <label>Tukar latar<input id="svl-bg" type="file" accept="image/png,image/jpeg,image/webp"></label>
+          </details>
+          <details><summary>Arahan ringkas (pilihan)</summary>
+            <form id="svl-command" class="hasil-form">
+              <label>Tulis satu arahan<input id="svl-instruction" maxlength="110" placeholder="Tukar hadiah kepada Delima Lip Butter"></label>
+              <p>Contoh: “Tukar tajuk kepada Set Jimat”, “Pulihkan produk 2”, “Rapatkan produk”, atau “Luaskan jarak”.</p>
+              <button type="submit" class="butang butang-senyap">Semak arahan</button>
+            </form>
+          </details>
+          <div class="hasil-aksi"><button id="svl-wide" type="button" class="butang butang-senyap">Luaskan jarak</button><button id="svl-closegap" type="button" class="butang butang-senyap">Rapatkan produk</button></div>
+          <p id="svl-status" role="status" aria-live="polite"></p>
+          <div class="hasil-aksi"><button id="svl-apply" type="button" class="butang butang-utama" disabled>Guna perubahan</button><button id="svl-discard" type="button" class="butang butang-senyap" disabled>Buang pratonton</button></div>
+        </section>
+        <section aria-label="Pratonton poster">
+          <canvas id="svl-canvas" width="1080" height="1080" aria-label="Pratonton poster berlapis"></canvas>
+          <p id="svl-summary" class="svl-summary"></p>
+          <div class="hasil-aksi"><button id="svl-undo" type="button" class="butang butang-senyap" disabled>Batal perubahan terakhir</button><button id="svl-export" type="button" class="butang butang-utama">Muat turun PNG</button></div>
+          <p>Fail dan sejarah tidak disimpan selepas editor ditutup. Pelarasan susun atur menukar jarak, bukan sudut foto.</p>
+        </section>
+      </div>
+    </dialog>
     <dialog id="harga-dialog" aria-labelledby="harga-title">
       <div class="harga-head"><h2 id="harga-title">Edit senarai harga</h2><button type="button" id="harga-close" class="butang butang-senyap">Tutup</button></div>
       <p>Gunakan gambar JPG, PNG atau WebP yang jelas, dengan garisan mendatar antara baris. Gambar diproses pada peranti anda, bukan dimuat naik.</p>
@@ -452,7 +535,10 @@
     <script src="hasil-core.js?v=20261114a" defer></script>
     <script src="hasil.js?v=20261114a" defer></script>
     <script src="bijak.js?v=20261124live1" defer></script>
-    <script src="penasihat.js?v=20261124-akses" defer></script>
+    <script src="chat-visual.js?v=2" defer></script>
+    <script src="penasihat.js?v=20261219-visual1" defer></script>
+    <script src="studio-visual.js?v=1" defer></script>
+    <script src="studio-layers.js?v=1" defer></script>
     <script src="bil.js?v=20261211billing" defer></script>
 </body>
 </html>
