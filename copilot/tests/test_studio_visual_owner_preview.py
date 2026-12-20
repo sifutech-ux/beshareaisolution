@@ -28,7 +28,9 @@ class PreviewCase(OpenAIVisualTest):
         edit = dict(self.payload, request_id=str(uuid.uuid4()), brief='Ubah latar kepada pastel.')
         with patch.object(visual,'call_openai',return_value=common.IMG) as send:
             self.assertEqual(self.call('POST',dict(create,ratio='9:16'),self.auth)[0],400)
+            self.assertEqual(self.call('POST',edit,self.auth)[0],409)
             self.assertEqual(self.call('POST',create,self.auth)[0],200)
+            self.assertEqual(self.call('POST',dict(create,request_id=str(uuid.uuid4())),self.auth)[0],409)
             self.assertEqual(self.call('POST',create,self.auth)[0],409)
             self.assertEqual(self.call('POST',edit,self.auth)[0],200)
             self.assertEqual(self.call('POST',dict(edit,request_id=str(uuid.uuid4())),self.auth)[0],429)
