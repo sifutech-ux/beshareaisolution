@@ -8,6 +8,101 @@
   const createPrompt=/^(?:(?:tolong|boleh(?: tak)?)\s+)?(?:buat(?:kan)?|cipta(?:kan)?|jana(?:kan)?|hasilkan)\s+(?:satu\s+)?(?:gambar|imej|visual|poster)\b/i
   const referPrompt=/(?:\b(?:edit|ubah|sunting|betulkan)\b.{0,35}\b(?:gambar|imej|visual|poster|latar|background)\b|\b(?:gambar|imej|visual|poster)\s+(?:tadi|tu|ini)\b|^(?:tukar|ubah|cerahkan|gelapkan)\s+(?:latar|background|sudut)|^(?:rapatkan|halakan)\s+(?:dua-dua\s+)?produk)/i
   const copyPrompt=/^(?:tolong\s+)?(?:tukar|ubah|betulkan|ganti|edit|masukkan|kekalkan)\s+(?:nama hadiah|wording|harga|tajuk|ejaan|ayat|logo|teks)\b/i
+  const addCopy=/^(?:tolong\s+)?(?:tambah(?:kan)?|masukkan|letak(?:kan)?)\s+(?:wording|tajuk|ayat|teks)\b/i
+  const wording=e('wording'), title=e('wording-title'), placement=e('wording-placement'), design=e('wording-design'), preview=e('wording-preview'), apply=e('wording-apply'), feedback=e('wording-feedback')
+  const titleMax=100
+  let wordingJob=null
+  function readWording(raw){
+    const remainder=raw.trim().replace(addCopy,'').trim()
+    const position=/\b(?:di|kat|dekat)\s+bawah\b/i.test(remainder)?'bottom':'top'
+    const quoted=remainder.match(/"([^"\n]+)"|“([^”\n]+)”/)
+    const literal=quoted?.[1]??quoted?.[2]??remainder
+      .replace(/^(?:(?:di|kat|dekat)\s+(?:bahagian\s+)?(?:atas|bawah)\s*[.:,]?\s*|:\s*)/i,'')
+      .replace(/\s+(?:gunakan|guna|pakai)\s+font\b.*$/is,'')
+      .trim()
+    return {position,literal}
+  }
+  function renderWording(){
+    const job=wordingJob, words=title.value.trim()
+    apply.disabled=true;preview.hidden=true;feedback.textContent=''
+    if(!job?.photo||job.saving)return
+    if(!words){feedback.textContent='Masukkan teks yang hendak dipaparkan pada gambar.';return}
+    const {photo}=job, w=photo.naturalWidth, h=photo.naturalHeight
+    preview.width=w;preview.height=h
+    const ctx=preview.getContext('2d')
+    if(!ctx){feedback.textContent='Pratonton tidak dapat disediakan.';return}
+    const edge=Math.min(w,h)
+    const margin=Math.round(edge*.042), padding=Math.round(edge*.029)
+    let size=Math.floor(edge*.074)
+    const serif=design.value==='premium'
+    const font=()=>`700 ${size}px ${serif?'Georgia, serif':'system-ui, sans-serif'}`
+    ctx.font=font()
+    while(ctx.measureText(words).width>w-2*(margin+padding)&&size>edge*.024){
+      size--;ctx.font=font()
+    }
+    if(size<8||ctx.measureText(words).width>w-2*(margin+padding)){
+      feedback.textContent='Teks terlalu panjang untuk gambar ini. Cuba tajuk lebih pendek.'
+      return
+    }
+    const width=Math.ceil(ctx.measureText(words).width)+2*padding
+    const height=Math.ceil(size*1.18)+2*padding
+    const x=Math.round((w-width)/2), y=placement.value==='bottom'?h-margin-height:margin
+    ctx.drawImage(photo,0,0)
+    ctx.fillStyle=serif?'#261820':'#101925'
+    ctx.beginPath()
+    ctx.roundRect(x,y,width,height,Math.min(padding/2,10))
+    ctx.fill()
+    ctx.fillStyle=serif?'#fff0d4':'#fff';ctx.textAlign='center';ctx.textBaseline='middle'
+    ctx.fillText(words,w/2,y+height/2)
+    preview.hidden=false;apply.disabled=false
+  }
+  async function openWording(blob, target, values={}, viaChat=false){
+    if(!blob||pending||wording.open||!ensure())return
+    const job={id:epoch, target, photo:null, viaChat, chatInput:input.value, anchor:keadaan.mesej.at(-1)}
+    wordingJob=job
+    title.value=(values.literal??'').length<=titleMax?(values.literal??''):''
+    placement.value=values.position??'top';design.value='premium'
+    preview.hidden=true;apply.disabled=true
+    feedback.textContent='Sedang menyediakan pratonton…'
+    wording.showModal();title.focus()
+    try{
+      const photo=await fileImage(blob)
+      if(wordingJob!==job||!wording.open)return
+      if(photo.naturalWidth*photo.naturalHeight>30_000_000)throw Error()
+      job.photo=photo
+      renderWording()
+    }catch{if(wordingJob===job)feedback.textContent='Gambar tidak dapat dibuka. Gambar asal kekal.'}
+  }
+  function forgetWording(){
+    wordingJob=null;if(!wording)return;preview.width=1;preview.height=1
+    if(wording.open)wording.close()
+  }
+  function keepCard(card, keep){
+    cards.push(card)
+    if(cards.length>6){
+      const i=cards.findIndex(x=>x!==keep&&x!==card)
+      URL.revokeObjectURL(cards.splice(i,1)[0].url)
+    }
+  }
+  title?.addEventListener('input',renderWording)
+  placement?.addEventListener('change',renderWording)
+  design?.addEventListener('change',renderWording)
+  e('wording-cancel')?.addEventListener('click',forgetWording)
+  wording?.addEventListener('cancel',ev=>{ev.preventDefault();forgetWording()})
+  apply?.addEventListener('click',()=>{
+    const job=wordingJob
+    if(!job||apply.disabled||!ensure()||job!==wordingJob)return
+    const words=title.value.trim(), width=preview.width, height=preview.height
+    apply.disabled=true;job.saving=true
+    preview.toBlob(blob=>{
+      if(job!==wordingJob||job.id!==epoch||!wording.open||!ensure())return
+      if(!blob){job.saving=false;renderWording();feedback.textContent='Gambar tidak dapat disimpan. Cuba lagi.';return}
+      keepCard({version:++sequence,brief:words,anchor:job.anchor,blob,width,height,url:imageURL(blob)},job.target)
+      if(job.viaChat&&input.value===job.chatInput){input.value='';clear()}
+      forgetWording();lukis();log.scrollTop=log.scrollHeight;input.focus()
+      note('Teks ditambah pada versi baharu. Gambar asal dan kredit gambar tidak berubah.')
+    },'image/png')
+  })
   function note(t){
     e('status').textContent=t;e('status').hidden=!t
   }
@@ -29,7 +124,7 @@
     fileSequence++;loading=false;unattach();choice=null;draft()
   }
   function reset(){
-    epoch++;sequence=0;owner=null;identity=null;pending=false;allowed=false;checking=false;checked=false;e('controls').hidden=true;menu(false);clear()
+    forgetWording();epoch++;sequence=0;owner=null;identity=null;pending=false;allowed=false;checking=false;checked=false;e('controls').hidden=true;menu(false);clear()
     for(const card of cards)URL.revokeObjectURL(card.url)
     cards=[];document.querySelectorAll('#log .cv-card').forEach(x=>x.remove());send.removeAttribute('aria-busy');note('')
     if(e('quota')){e('quota').hidden=true;e('quota').textContent=''}
@@ -100,7 +195,9 @@
       if(pending)return note('Satu gambar sedang diproses. Tunggu hasil dahulu.')
       clear();choice={kind:'edit',version:card.version};draft();note('');input.focus()
     })
-    buttons.append(link,edit);bubble.append(header,p,pic,buttons);host.append(bubble)
+    const wordingButton=document.createElement('button');wordingButton.type='button';wordingButton.textContent='Tambah teks'
+    wordingButton.addEventListener('click',()=>{if(cards.includes(card))openWording(card.blob,card)})
+    buttons.append(link,edit);if(wording)buttons.append(wordingButton);bubble.append(header,p,pic,buttons);host.append(bubble)
   }
   function begin(host,items){
     if(ensure())for(const card of cards)if(!items.includes(card.anchor))add(host,card)
@@ -135,8 +232,7 @@
       const decoded=await fileImage(blob)
       if(id!==epoch||!ensure())return
       const card={version:++sequence,brief:teks,anchor,blob,width:decoded.naturalWidth,height:decoded.naturalHeight,url:imageURL(blob)}
-      cards.push(card)
-      if(cards.length>6)URL.revokeObjectURL(cards.shift().url)
+      keepCard(card)
       if(input.value.replace(/\s+/g,' ').trim()===teks)input.value=''
       clear();lukis();log.scrollTop=log.scrollHeight
       note('Gambar siap. Sambung dengan arahan baharu untuk edit hasil ini. Gambar kekal dalam sesi tab ini sahaja.')
@@ -147,7 +243,16 @@
     }
   }
   function submit(teks){
-    if(!ensure()||!allowed)return false
+    if(!ensure())return false
+    if(wording&&addCopy.test(teks)&&(attachment||cards.length||choice?.kind==='edit')){
+      if(pending||loading){note('Tunggu gambar sedia dahulu sebelum menambah teks.');return true}
+      const selected=choice?.kind==='edit'?cards.find(x=>x.version===choice.version):cards.at(-1)
+      const source=attachment?.file??selected?.blob
+      if(!source){note('Gambar itu tiada dalam sesi ini. Tambah gambar asal dahulu.');return true}
+      openWording(source,attachment?null:selected,readWording(input.value),true)
+      return true
+    }
+    if(!allowed)return false
     const looks=choice||createPrompt.test(teks)||referPrompt.test(teks)||(cards.length&&copyPrompt.test(teks))
     if(!looks&&!pending)return false
     if(pending){note('Satu gambar sedang diproses. Tunggu hasil dahulu.');return true}
@@ -165,7 +270,7 @@
       return true
     }
     if(!create&&copyPrompt.test(teks)){
-      note('Pratonton ini belum menyokong suntingan tepat pada wording, harga atau logo. Gambar sebelumnya kekal.')
+      note('Untuk tambah wording, guna Tambah teks. Menggantikan tulisan, harga atau logo yang sudah melekat pada gambar belum disokong. Gambar asal kekal.')
       return true
     }
     handle(teks,create?'create':'edit',source)

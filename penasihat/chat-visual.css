@@ -14,3 +14,19 @@
 @media(max-width:440px){.cv-plus{width:38px;height:38px}.cv-controls~textarea{min-width:0}}
 
 #cv-controls[hidden]{display:none!important}
+
+.cv-wording {box-sizing:border-box;width:min(450px,calc(100% - 24px));max-height:calc(100dvh - 28px);overflow:auto;padding:1rem;border:1px solid var(--garis);border-radius:1rem;background:var(--kad,#21192c);color:var(--dakwat);box-shadow:0 18px 70px #0006}
+.cv-wording::backdrop {background:#0c0818b8}
+.cv-wording h2 {font-size:1.16rem;margin:0 0 .35rem}
+.cv-wording p {margin:.3rem 0 .55rem;font-size:.875rem}
+.cv-wording label {display:block;font-size:.8rem;font-weight:600}
+.cv-wording input,.cv-wording select,.cv-wording button {box-sizing:border-box;min-height:42px;border:1px solid var(--garis);border-radius:.55rem;padding:.45rem .65rem;background:var(--pilih);color:inherit;font:inherit}
+.cv-wording input,.cv-wording select {width:100%;margin:.2rem 0 .55rem;font-size:16px}
+.cv-wording select option {background:var(--kad,#21192c);color:var(--dakwat)}
+.cv-wording-selects {display:grid;grid-template-columns:1fr 1fr;gap:.65rem}
+.cv-wording canvas {display:block;width:100%;height:min(34dvh,285px);object-fit:contain;margin:.25rem 0 .6rem;border-radius:.5rem}
+.cv-wording canvas[hidden],.cv-wording p:empty {display:none}
+.cv-wording-actions {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5rem}
+.cv-wording button {cursor:pointer}
+.cv-wording button:disabled {opacity:.5;cursor:default}
+.cv-wording button:last-child {font-weight:700}
