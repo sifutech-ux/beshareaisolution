@@ -141,10 +141,10 @@
   }
   function quota(s){
     const el=e('quota')
-    if(!el||!s?.eligible||!Number.isInteger(s.remaining))return
+    if(!el||!s?.eligible||(!s.unlimited&&!Number.isInteger(s.remaining)))return
     el.hidden=false
     el.textContent=s.reason==='paused'?'Gambar dijeda sementara. Chat biasa masih tersedia.'
-      : 'Kredit gambar bulan ini: '+s.remaining+' / 10'
+      : s.unlimited?'Gambar: tiada had bulanan untuk akaun ini.' : 'Kredit gambar bulan ini: '+s.remaining+' / 10'
   }
   function menu(open){
     e('options').hidden=!open;e('plus').setAttribute('aria-expanded',String(open))
@@ -300,7 +300,7 @@
       note('Sedang menyediakan gambar…')
       const r=await mintaAkaun(api,{method:'POST',badan:{request_id:rid,mode,ratio:'1:1',kind:'product',brief:teks,...media}})
       if(id!==epoch||!ensure())return
-      if(access.data?.eligible&&Number.isInteger(r.data?.remaining))quota({eligible:true,remaining:r.data.remaining})
+      if(access.data?.eligible&&(r.data?.unlimited||Number.isInteger(r.data?.remaining)))quota({eligible:true,remaining:r.data.remaining,unlimited:r.data.unlimited})
       if(r.status!==200||!r.data?.image)throw Error(r.data?.error||'Gambar tidak siap. Tiada cubaan semula automatik.')
       const blob=resultBlob(r.data.image)
       const decoded=await fileImage(blob)

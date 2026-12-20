@@ -87,22 +87,29 @@ def dispatch(method, conn, postgres, owner, payload, now):
     if not entitled(cur, ph, owner, now, free):
         conn.rollback()
         return off
+    # A single existing complimentary seat may be exempt from the per-account counter.
+    # This does not bypass the operational date, shared budget, auth, or duplicate protection.
+    exempt = os.getenv('COPILOT_VISUAL_LAUNCH_MONTHLY_EXEMPT_ID', '')
+    unlimited = bool(exempt and owner == exempt and owner in free)
     month = datetime.fromtimestamp(now, MYT).strftime('%Y-%m')
     def count():
         cur.execute(f'SELECT COUNT(*) FROM studio_launch_requests WHERE owner_id={ph} AND month_key={ph}', (owner, month))
         return cur.fetchone()[0]
+    def balance():
+        return None if unlimited else MONTHLY-count()
+
     if not start <= now < start + WEEK:
         if method == 'GET':
-            return 200, {'ok': True, 'eligible': True, 'available': False, 'remaining': max(0, MONTHLY-count()),
+            return 200, {'ok': True, 'eligible': True, 'available': False, 'remaining': balance() if unlimited else max(0, balance()), 'unlimited': unlimited,
                          'provider': 'openai', 'reason': 'paused'}
         return 429, {'error': 'Penjana gambar dijeda sementara. Chat masih boleh digunakan.'}
     if method == 'GET':
         cur.execute(f'SELECT attempts,reserved FROM studio_launch_budget WHERE campaign={ph}', (campaign,))
         attempts, reserved = cur.fetchone() or (0,0)
-        remaining = max(0, MONTHLY-count())
-        reason = 'month_limit' if not remaining else ('paused' if attempts >= max_calls or reserved + SEN > cap else '')
+        remaining = balance() if unlimited else max(0, balance())
+        reason = 'month_limit' if remaining == 0 else ('paused' if attempts >= max_calls or reserved + SEN > cap else '')
         return 200, {'ok': True, 'eligible': True, 'available': not reason,
-                     'remaining': remaining, 'provider': 'openai', 'reason': reason, 'max_photos': MAX_PHOTOS}
+                     'remaining': remaining, 'unlimited': unlimited, 'provider': 'openai', 'reason': reason, 'max_photos': MAX_PHOTOS}
     try:
         if payload.get('ratio') != '1:1':
             raise ValueError
@@ -123,8 +130,8 @@ def dispatch(method, conn, postgres, owner, payload, now):
         conn.rollback()
         return 409, {'error': 'Permintaan gambar ini sudah diterima. Sistem tidak akan menghantarnya dua kali.'}
     # Count includes this reservation; rollback drops both the reservation and the global increment.
-    remaining = MONTHLY-count()
-    if remaining < 0:
+    remaining = balance()
+    if remaining is not None and remaining < 0:
         conn.rollback()
         return 429, {'error': '10 kredit gambar bulan ini sudah digunakan.'}
     conn.commit()
@@ -132,7 +139,7 @@ def dispatch(method, conn, postgres, owner, payload, now):
         image, usage = call_openai(OPENAI_MODEL, key, outbound, with_usage=True)
     except Exception:
         return 502, {'error': 'Gambar tidak siap. Percubaan dikira dan sistem tidak mencuba semula secara automatik.',
-                     'remaining': remaining}
+                     'remaining': remaining, 'unlimited': unlimited}
     billed = measured_usage(usage)
     if billed is not None:
         try:
@@ -143,4 +150,4 @@ def dispatch(method, conn, postgres, owner, payload, now):
             conn.commit()
         except Exception:
             conn.rollback()  # Original reserve remains intact even if measured settlement is unavailable.
-    return 200, {'ok': True, 'image': image, 'remaining': remaining}
+    return 200, {'ok': True, 'image': image, 'remaining': remaining, 'unlimited': unlimited}
