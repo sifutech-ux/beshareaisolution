@@ -21,7 +21,7 @@
       } catch (e) {}
     </script>
     <link rel="stylesheet" href="../styles.css?v=20260929" />
-    <link rel="stylesheet" href="penasihat.css?v=20261220-ai-live-nav" />
+    <link rel="stylesheet" href="penasihat.css?v=20261220-focus-chat" />
     <link rel="stylesheet" href="bijak.css?v=20261113voice2" />
     <link rel="stylesheet" href="chat-visual.css?v=6" />
     <link rel="stylesheet" href="harga.css?v=20261213-editor" />
@@ -217,7 +217,7 @@
           </section>
 
           <section class="layar sembang" data-layar="nasihat" id="sembang">
-            <div class="ringkas">
+            <div class="ringkas" hidden>
               <img class="ringkas-jenama bs-brand__icon" src="../assets/brand/aurora-v2/beshare-business-copilot-icon.svg" alt="" aria-hidden="true" width="32" height="32" />
               <div class="ringkas-teks">
                 <p class="penasihat-tanda">Penasihat</p>
@@ -228,7 +228,16 @@
                 <button type="button" id="keluar">Keluar</button>
               </div>
             </div>
-            <div class="hasil-toolbar"><button type="button" class="butang butang-senyap" data-hasil-koleksi>Koleksi draf & ringkasan</button></div>
+            <div class="hasil-toolbar fokus-toolbar">
+              <button type="button" class="butang butang-senyap" data-hasil-koleksi aria-label="Koleksi draf dan ringkasan">Draf &amp; ringkasan</button>
+              <details class="fokus-info">
+                <summary>Info chat</summary>
+                <div class="fokus-info-panel">
+                  <p id="cv-quota" class="cv-note" aria-live="polite" hidden></p>
+                  <p class="nota">Akaun ini ingat perniagaan dan langkah minggu ini. Penasihat membantu menyusun urusan perniagaan. Untuk cukai, undang-undang dan SSM, rujuk pihak yang berkelayakan.</p>
+                </div>
+              </details>
+            </div>
             <div id="log" class="log" aria-live="polite"></div>
             <form id="mesej" class="mesej">
               <div id="cv-controls" class="cv-controls" hidden>
@@ -252,11 +261,9 @@
               <button type="button" id="cv-remove" class="pautan-kecil">Buang</button>
             </div>
             <p id="cv-note" class="cv-note" hidden>Gambar dihantar kepada pembekal AI hanya apabila anda menekan Hantar. Gambar dalam chat ini tidak disimpan selepas halaman dimuat semula.</p>
-            <p id="cv-quota" class="cv-note" aria-live="polite" hidden></p>
             <p id="cv-status" class="cv-note cv-status" role="status" aria-live="polite" hidden></p>
             <p id="status" class="status" role="status"></p>
             <button type="button" id="cuba-lagi" class="butang butang-senyap" hidden>Cuba lagi</button>
-            <p class="nota">Akaun ini ingat perniagaan dan langkah minggu ini. Penasihat ini bantu fikir perniagaan. Cukai, undang-undang, dan SSM perlu dirujuk kepada orang yang berkelayakan.</p>
           </section>
 
           <section class="layar suara-layar" data-layar="ai-live" aria-labelledby="ai-live-tajuk">

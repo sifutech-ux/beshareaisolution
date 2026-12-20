@@ -1087,3 +1087,24 @@ html { background: var(--latar); }
 
 .suara-layar { max-width: 860px; margin-inline: auto; }
 .suara-layar .sapa { margin-bottom: 14px; }
+
+/* Leave the chat log the flexible area. Keep account actions in Profil. */
+#sembang > .ringkas[hidden], #sembang > #status:empty { display:none }
+#sembang .fokus-toolbar { justify-content:space-between; align-items:center; padding:0 0 4px; gap:6px }
+#sembang .fokus-toolbar > .butang,
+#sembang .fokus-info > summary { min-height:44px; padding:6px 10px; font-size:.81rem }
+#sembang .fokus-info { position:relative; margin-left:auto; flex:none }
+#sembang .fokus-info > summary { display:flex; align-items:center; gap:6px; color:var(--dakwat); border:1px solid var(--garis); background:var(--kad); border-radius:11px; cursor:pointer; list-style:none }
+#sembang .fokus-info > summary::-webkit-details-marker { display:none }
+#sembang .fokus-info > summary::after { content:""; display:block; width:5px; height:5px; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:rotate(45deg); margin-top:-2px }
+#sembang .fokus-info[open] > summary::after { transform:rotate(225deg); margin-top:3px }
+#sembang .fokus-info-panel { position:absolute; z-index:7; right:0; top:calc(100% + 6px); width:min(280px,calc(100vw - 36px)); color:var(--dakwat); background:var(--kad); border:1px solid var(--garis); padding:12px; border-radius:12px; box-shadow:var(--bayang) }
+#sembang .fokus-info-panel .nota, #sembang .fokus-info-panel .cv-note { margin:0; font-size:.81rem; line-height:1.5 }
+#sembang .fokus-info-panel .cv-note:not([hidden])+p { margin-top:.5rem }
+#sembang .log { padding:8px 2px 10px; min-height:0 }
+#sembang .gelembung { overflow-wrap:anywhere }
+@media (max-width:959px) {
+  body[data-skrin="nasihat"] .kandungan { padding-top:8px; padding-inline:14px }
+  #sembang .log { gap:12px }
+  #sembang .gelembung { padding:14px; max-width:100%; line-height:1.6; font-size:clamp(.94rem,3.9vw,1rem) }
+}
