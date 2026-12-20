@@ -152,13 +152,13 @@
   }
   // These poster layouts keep the source photo intact in its own region.
   // Only the chat-created text layer is replaced; no image leaves the browser here.
-  function designedPoster(photo,words,layout,sub,position){
+  function designedPoster(photo,words,layout,sub,position,fontOverride){
     if(photo.naturalWidth*photo.naturalHeight>30_000_000||Math.max(photo.naturalWidth,photo.naturalHeight)>8192)throw Error('Resolusi terlalu besar untuk tambah teks.')
     const c=document.createElement('canvas'), w=c.width=1080, h=c.height=1080
     const ctx=c.getContext('2d'), editorial=layout==='editorial', fresh=layout==='segar'
     const ink=editorial?'#392723':fresh?'#243f26':'#792542'
     const bg=editorial?'#f0e9dd':fresh?'#dceacc':'#f7dce0'
-    const font=editorial?'Georgia, serif':fresh?'Trebuchet MS, system-ui, sans-serif':'Arial Black, system-ui, sans-serif'
+    const font=fonts[fontOverride]??(editorial?'Georgia, serif':fresh?'Trebuchet MS, system-ui, sans-serif':'Arial Black, system-ui, sans-serif')
     const atBottom=position==='bawah'
     ctx.fillStyle=bg;ctx.fillRect(0,0,w,h)
     function box(x,y,bw,bh,r,fill,stroke){
@@ -185,7 +185,7 @@
     function drawCopy(x,y,limit,maxSize,align,maxLines){
       const tokens=words.split(/\s+/), promo=!editorial&&!fresh
       let lines=[], size=maxSize
-      const face=(i,n)=> (editorial&&i===n-1?'italic ':'')+(editorial?'500 ':promo?'900 ':'800 ')+Math.round(size*(promo&&n>1&&i===0?.62:1))+'px '+font
+      const face=(i,n)=> ((!fontOverride&&editorial||fontOverride==='klasik')&&i===n-1?'italic ':'')+(fontOverride==='moden'?'750 ':editorial?'500 ':promo?'900 ':'800 ')+Math.round(size*(promo&&n>1&&i===0?.62:1))+'px '+font
       for(;size>=26;size-=2){
         ctx.font=face(0,1)
         lines=promo&&tokens.length>1&&tokens.length<=5?[tokens.slice(0,-1).join(' '),tokens.at(-1)]:wrap(words,limit)
@@ -222,8 +222,8 @@
       drawCopy(73,atBottom?647:365,381,80,'left',3)
       ctx.fillStyle='#986a56';ctx.fillRect(73,atBottom?592:310,96,2)
     }else if(fresh){
-      box(305,139,730,825,290,'#c6dcaf')
-      contain(332,210,676,685)
+      box(475,139,570,825,270,'#c6dcaf')
+      contain(500,210,520,685)
       ctx.save()
       ctx.translate(244,atBottom?764:296);ctx.rotate(-.105)
       box(-193,-153,386,348,36,'#f7edb9','#34522d')
@@ -262,13 +262,14 @@
     const sub=newSub||target?.wording?.sub||''
     const fromModel=raw.match(/\b(?:produk|poster|kempen|jualan|set jimat)\b/i)
     const inferred=fromModel&&(style==='promosi'?'promosi':style==='ceria'?'segar':style==='klasik'?'editorial':null)
-    const layout=selected.layout??(selected.style?null:target?.wording?.layout??inferred??null)
+    const layout=selected.layout??target?.wording?.layout??(selected.style?null:inferred??null)
+    const fontOverride=selected.layout?null:selected.style??target?.wording?.fontOverride??null
     if(sub.length>100)throw Error('Gunakan subtajuk sehingga 100 aksara.')
-    const canvas=layout?designedPoster(photo,words,layout,sub,position):makeWordImage(photo,words,style,position,sub)
+    const canvas=layout?designedPoster(photo,words,layout,sub,position,fontOverride):makeWordImage(photo,words,style,position,sub)
     const blob=await new Promise(r=>canvas.toBlob(r,'image/png'))
     if(id!==epoch||!ensure())return null
     if(!blob)throw Error('Gambar tidak dapat disimpan. Cuba lagi.')
-    return {brief:words,blob,width:canvas.width,height:canvas.height,wording:{words,style,position,base,sub,layout}}
+    return {brief:words,blob,width:canvas.width,height:canvas.height,wording:{words,style,position,base,sub,layout,fontOverride}}
   }
   function keepCard(card, keep){
     cards.push(card)
