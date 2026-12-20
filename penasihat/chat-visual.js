@@ -11,6 +11,13 @@
   function note(t){
     e('status').textContent=t;e('status').hidden=!t
   }
+  function quota(s){
+    const el=e('quota')
+    if(!el||!s?.eligible||!Number.isInteger(s.remaining))return
+    el.hidden=false
+    el.textContent=s.reason==='paused'?'Gambar dijeda sementara. Chat biasa masih tersedia.'
+      : 'Kredit gambar bulan ini: '+s.remaining+' / 10'
+  }
   function menu(open){
     e('options').hidden=!open;e('plus').setAttribute('aria-expanded',String(open))
   }
@@ -25,6 +32,7 @@
     epoch++;sequence=0;owner=null;identity=null;pending=false;allowed=false;checking=false;checked=false;e('controls').hidden=true;menu(false);clear()
     for(const card of cards)URL.revokeObjectURL(card.url)
     cards=[];document.querySelectorAll('#log .cv-card').forEach(x=>x.remove());send.removeAttribute('aria-busy');note('')
+    if(e('quota')){e('quota').hidden=true;e('quota').textContent=''}
   }
   function ensure(){
     const tag=keadaan?JSON.stringify([keadaan.nama,keadaan.jualan,keadaan.peringkat]):null
@@ -37,6 +45,7 @@
         if(id!==epoch)return
         allowed=a.status===200&&Boolean(a.data?.available)
         e('controls').hidden=!allowed
+        quota(a.data)
         if(a.data?.next_operation==='create')note('Pratonton pemilik: cipta satu gambar dahulu, kemudian sunting hasilnya.')
         if(allowed&&a.data?.provider==='openai')e('note').textContent='Arahan dan lampiran dihantar kepada OpenAI apabila anda menekan Hantar. Jangan lampirkan maklumat sulit. Gambar hasil hanya kekal dalam sesi tab ini.'
       }).catch(()=>{}).finally(()=>{if(id===epoch){checking=false;checked=true}})
@@ -108,6 +117,7 @@
       note('Sedang semak akses gambar…')
       const access=await mintaAkaun(api)
       if(id!==epoch||!ensure())return
+      quota(access.data)
       if(access.status!==200||!access.data?.available){
         throw Error(access.status===401?'Sesi tamat. Log masuk semula.':'Penjana gambar belum aktif atau kuota telah habis untuk akaun ini. Gambar belum dihantar.')
       }
@@ -119,6 +129,7 @@
       note('Sedang menyediakan gambar…')
       const r=await mintaAkaun(api,{method:'POST',badan:{request_id:rid,mode,ratio:'1:1',kind:'product',brief:teks,photo}})
       if(id!==epoch||!ensure())return
+      if(access.data?.eligible&&Number.isInteger(r.data?.remaining))quota({eligible:true,remaining:r.data.remaining})
       if(r.status!==200||!r.data?.image)throw Error(r.data?.error||'Gambar tidak siap. Tiada cubaan semula automatik.')
       const blob=resultBlob(r.data.image)
       const decoded=await fileImage(blob)
