@@ -22,7 +22,7 @@ class LaunchTest(unittest.TestCase):
         secret = Path(area.name)/'fixture'
         secret.write_text('mock-visual-launch-key-never-sent-to-provider')
         self.start = int(datetime.fromisoformat('2026-12-29T00:00:00+08:00').timestamp())
-        self.free = [f'{n:032x}' for n in range(1,5)]
+        self.free = [f'{n:032x}' for n in range(1,4)]
         self.paid, self.nonexception, self.pending, self.expired = (f'{n:032x}' for n in range(10,14))
         config = patch.dict(os.environ, {
             'COPILOT_VISUAL_LAUNCH_ENABLED':'1','COPILOT_VISUAL_LAUNCH_START':str(self.start),
@@ -57,7 +57,7 @@ class LaunchTest(unittest.TestCase):
         if edit:
             req['photo']={'mime':'image/jpeg','data':base64.b64encode(bytes([255,216,255])+b'synthetic fixture').decode()}
         return req
-    def test_all_four_exemptions_and_normal_paid(self):
+    def test_all_three_exemptions_and_normal_paid(self):
         for owner in self.free + [self.paid]:
             self.assertTrue(self.call(owner)[1]['available'])
             self.assertEqual(self.call(owner)[1]['remaining'],10)
@@ -68,7 +68,7 @@ class LaunchTest(unittest.TestCase):
         with self.connect() as c:
             c.execute("UPDATE pelanggan_akses SET state='suspended' WHERE owner=?", (self.free[0],))
         self.assertEqual(self.call(self.free[0],'POST',self.req())[0],403)
-    def test_explicit_file_and_exact_four_required(self):
+    def test_explicit_file_and_exact_three_required(self):
         with patch.dict(os.environ, {'COPILOT_VISUAL_LAUNCH_OPENAI_KEY_FILE':'/nonexistent-fixture',
                                      'COPILOT_VISUAL_PREVIEW_OPENAI_KEY':'not-an-authorized-launch-key'}):
             self.assertEqual(self.call(self.paid,'POST',self.req())[0],403)
@@ -88,7 +88,7 @@ class LaunchTest(unittest.TestCase):
             duplicate = self.req()
             self.assertEqual(self.call(self.paid,'POST',duplicate)[0],200)
             self.assertEqual(self.call(self.paid,'POST',duplicate)[0],409)
-            self.assertEqual(self.call(self.free[3],'POST',self.req(edit=True))[0],200)
+            self.assertEqual(self.call(self.free[2],'POST',self.req(edit=True))[0],200)
             self.assertEqual(self.call(self.free[2],'POST',self.req())[0],429)
             self.assertEqual(self.call(self.free[2])[1]['reason'],'paused')
         self.assertEqual(self.call(self.paid,'POST',self.req(),stamp=self.start+launch.WEEK)[0],429)
