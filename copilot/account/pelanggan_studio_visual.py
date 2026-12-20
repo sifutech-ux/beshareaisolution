@@ -160,7 +160,7 @@ def openai_request(model, key, payload):
     return urllib.request.Request('https://api.openai.com/v1/images/' + path, data=body, method='POST', headers=headers)
 
 
-def call_openai(model, key, payload):
+def call_openai(model, key, payload, *, with_usage=False):
     req = openai_request(model, key, payload)
     with urllib.request.build_opener(NoRedirect()).open(req, timeout=100) as response:
         raw = response.read(MAX_OUTPUT + 65_536)
@@ -170,7 +170,8 @@ def call_openai(model, key, payload):
     items = answer.get('data')
     if not isinstance(items, list) or len(items) != 1 or not isinstance(items[0], dict):
         raise ValueError
-    return image_part({'mime': 'image/png', 'data': items[0].get('b64_json')}, MAX_OUTPUT, {'image/png'})
+    result = image_part({'mime': 'image/png', 'data': items[0].get('b64_json')}, MAX_OUTPUT, {'image/png'})
+    return (result, answer.get('usage')) if with_usage else result
 
 
 def extract(response):
@@ -189,7 +190,11 @@ def init(cur):
         PRIMARY KEY (pilot, owner_id, request_id))''')
 
 
-def dispatch_visual(method, conn, postgres, owner, payload):
+def dispatch_visual(method, conn, postgres, owner, payload, now=None):
+    if os.getenv('COPILOT_VISUAL_LAUNCH_ENABLED') == '1':
+        from pelanggan_studio_launch import dispatch as launch
+        import time
+        return launch(method, conn, postgres, owner, payload, int(time.time()) if now is None else int(now))
     if method not in {'GET', 'POST'}:
         return 405, {'error': 'Kaedah tidak disokong.'}
     cfg = settings(owner)
