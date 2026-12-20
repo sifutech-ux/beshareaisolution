@@ -76,11 +76,13 @@ with sync_playwright() as p:
             expect(el('status')).to_contain_text('Gambar sebelumnya kekal.')
             expect(cards).to_have_count(2)
             page.unroute(api)
+            el('remove').click()
         message.fill('Beri saya nasihat jualan minggu ini.')
         page.locator('#hantar').click()
         expect(page.locator('#log')).to_contain_text('Respons contoh: Fokus',timeout=14000)
         assert len(advice)==1
         expect(cards).to_have_count(2)
+        before_navigation = len(sends)
         expect(page.locator('#cakap')).to_have_count(0)
         expect(page.locator('#suara-buka')).to_be_hidden()
         expect(page.locator('#sembang')).to_be_visible()
@@ -100,7 +102,7 @@ with sync_playwright() as p:
         page.locator('button[data-pergi="nasihat"]:visible').click()
         expect(page.locator('#sembang')).to_be_visible()
         expect(cards).to_have_count(2)
-        assert len(sends)==2
+        assert len(sends) == before_navigation
         page.reload()
         expect(page.locator('#mesej')).to_be_visible(timeout=14000)
         expect(cards).to_have_count(0)
