@@ -1,0 +1,16 @@
+.cv-controls {position:relative;align-self:center;flex:none}
+.cv-plus {width:42px;height:42px;display:grid;place-items:center;border:1px solid var(--garis);border-radius:50%;background:var(--pilih);color:var(--dakwat);font:600 25px/1 system-ui;cursor:pointer}
+.cv-options {position:absolute;bottom:calc(100% + .45rem);left:0;display:grid;min-width:10rem;gap:.2rem;padding:.35rem;background:var(--kad,#261932);color:var(--dakwat);border:1px solid var(--garis);border-radius:.65rem;z-index:8;box-shadow:0 4px 24px #0004}
+.cv-options button,.cv-draft button {min-height:42px}
+.cv-options button {text-align:left;background:var(--pilih);color:var(--dakwat);padding:.5rem;border:0;border-radius:.4rem;cursor:pointer}
+.cv-options[hidden],.cv-draft[hidden],.cv-note[hidden],.cv-draft img[hidden] {display:none}
+.cv-draft {display:flex;align-items:center;gap:.5rem;overflow-wrap:anywhere;padding:.45rem 0}
+.cv-draft img {width:52px;height:52px;object-fit:contain;border-radius:.45rem;background:var(--pilih)}
+.cv-note {font-size:.84rem;margin:.3rem 0}
+.cv-card {gap:.55rem;min-width:0}
+.cv-card img {display:block;width:min(310px,100%);height:auto;max-height:360px;object-fit:contain;border-radius:.65rem}
+.cv-card .gelembung-aksi {flex-wrap:wrap;align-items:center}
+.cv-card a {color:inherit;text-decoration:underline;text-underline-offset:.2em;min-height:36px;display:inline-flex;align-items:center}
+@media(max-width:440px){.cv-plus{width:38px;height:38px}.cv-controls~textarea{min-width:0}}
+
+#cv-controls[hidden]{display:none!important}
