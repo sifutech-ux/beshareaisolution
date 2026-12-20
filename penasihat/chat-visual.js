@@ -37,6 +37,7 @@
         if(id!==epoch)return
         allowed=a.status===200&&Boolean(a.data?.available)
         e('controls').hidden=!allowed
+        if(a.data?.next_operation==='create')note('Pratonton pemilik: cipta satu gambar dahulu, kemudian sunting hasilnya.')
         if(allowed&&a.data?.provider==='openai')e('note').textContent='Arahan dan lampiran dihantar kepada OpenAI apabila anda menekan Hantar. Jangan lampirkan maklumat sulit. Gambar hasil hanya kekal dalam sesi tab ini.'
       }).catch(()=>{}).finally(()=>{if(id===epoch){checking=false;checked=true}})
     }
@@ -110,6 +111,9 @@
       if(access.status!==200||!access.data?.available){
         throw Error(access.status===401?'Sesi tamat. Log masuk semula.':'Penjana gambar belum aktif atau kuota telah habis untuk akaun ini. Gambar belum dihantar.')
       }
+      if(access.data.next_operation&&access.data.next_operation!==mode){
+        throw Error(access.data.next_operation==='create'?'Cipta satu gambar dahulu untuk pratonton ini.':'Sunting satu gambar untuk menamatkan pratonton ini.')
+      }
       const photo=mode==='edit'?await pack(source):undefined
       if(id!==epoch||!ensure())return
       note('Sedang menyediakan gambar…')
@@ -150,7 +154,7 @@
       return true
     }
     if(!create&&copyPrompt.test(teks)){
-      note('Untuk wording, harga atau logo yang mesti tepat, guna Sunting poster berlapis dalam Studio Visual. Gambar ini tidak dijana semula.')
+      note('Pratonton ini belum menyokong suntingan tepat pada wording, harga atau logo. Gambar sebelumnya kekal.')
       return true
     }
     handle(teks,create?'create':'edit',source)
