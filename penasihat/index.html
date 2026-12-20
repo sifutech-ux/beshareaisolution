@@ -23,7 +23,7 @@
     <link rel="stylesheet" href="../styles.css?v=20260929" />
     <link rel="stylesheet" href="penasihat.css?v=20261220-ai-live-nav" />
     <link rel="stylesheet" href="bijak.css?v=20261113voice2" />
-    <link rel="stylesheet" href="chat-visual.css?v=5" />
+    <link rel="stylesheet" href="chat-visual.css?v=6" />
     <link rel="stylesheet" href="harga.css?v=20261213-editor" />
     <link rel="stylesheet" href="hasil.css?v=20261114a" />
     <link rel="stylesheet" href="../assets/aurora-app.css?v=20261125-1" />
@@ -247,7 +247,8 @@
             </form>
             <div id="cv-draft" class="cv-draft" hidden aria-label="Gambar dalam draf">
               <img id="cv-thumb" alt="Pratonton lampiran" hidden>
-              <span id="cv-draft-label"></span>
+              <span id="cv-draft-label" aria-live="polite"></span>
+              <ul id="cv-thumbs" class="cv-thumbs" aria-label="Gambar yang dipilih" hidden></ul>
               <button type="button" id="cv-remove" class="pautan-kecil">Buang</button>
             </div>
             <p id="cv-note" class="cv-note" hidden>Gambar dihantar kepada pembekal AI hanya apabila anda menekan Hantar. Gambar dalam chat ini tidak disimpan selepas halaman dimuat semula.</p>
@@ -482,7 +483,7 @@
     <script src="hasil-core.js?v=20261114a" defer></script>
     <script src="hasil.js?v=20261114a" defer></script>
     <script src="bijak.js?v=20261124live1" defer></script>
-    <script src="chat-visual.js?v=6" defer></script>
+    <script src="chat-visual.js?v=7" defer></script>
     <script src="penasihat.js?v=20261220-ai-live-nav" defer></script>
     <script src="bil.js?v=20261211billing" defer></script>
 </body>
