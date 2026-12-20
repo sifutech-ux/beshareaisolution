@@ -14,6 +14,8 @@ PER_PILOT = 15
 RATIOS = {'1:1', '4:5', '9:16'}
 MIMES = {'image/jpeg', 'image/png', 'image/webp'}
 MAX_OUTPUT = 10_000_000
+MAX_PHOTOS = 4
+MAX_PHOTO_PAYLOAD = 440_000
 SMOKE_MODEL = 'gemini-3.1-flash-image'
 SMOKE_BRIEF = 'Cipta gambar latte ais rekaan tanpa logo atau teks.'
 OPENAI_MODEL = 'gpt-image-2.5-sunburst'
@@ -81,7 +83,7 @@ def image_part(value, limit, allowed=MIMES):
     return {'mime': mime, 'data': data}
 
 
-def prepare(payload):
+def prepare(payload, *, max_photos=1):
     req, brief = payload.get('request_id'), payload.get('brief')
     mode, ratio, kind = payload.get('mode'), payload.get('ratio'), payload.get('kind')
     if (not all(isinstance(x, str) for x in (req, brief, mode, ratio, kind))
@@ -90,14 +92,29 @@ def prepare(payload):
             or ratio not in RATIOS or mode not in {'edit', 'create'} or kind not in {'poster', 'product'}):
         raise ValueError
     photo = payload.get('photo')
+    photos = payload.get('photos')
     parts = []
     if mode == 'edit':
-        photo = image_part(photo, 440_000, {'image/jpeg'})
-        parts.append({'inlineData': {'mimeType': photo['mime'], 'data': photo['data']}})
-    elif photo is not None:
+        if photos is not None:
+            if (photo is not None or not isinstance(photos, list)
+                    or not 2 <= len(photos) <= min(max_photos, MAX_PHOTOS)):
+                raise ValueError
+            if any(not isinstance(x, dict) or not isinstance(x.get('data'), str) for x in photos):
+                raise ValueError
+            if sum(len(x['data']) for x in photos) > MAX_PHOTO_PAYLOAD:
+                raise ValueError
+        else:
+            photos = [photo]
+        for value in photos:
+            image = image_part(value, MAX_PHOTO_PAYLOAD, {'image/jpeg'})
+            parts.append({'inlineData': {'mimeType': image['mime'], 'data': image['data']}})
+    elif photo is not None or photos is not None:
         raise ValueError
     frame = 'Keep the bottom third clear for editable text.' if kind == 'poster' else 'Use an uncluttered product-photo composition.'
     task = 'Edit the supplied photo. Preserve the product unless explicitly asked otherwise.' if mode == 'edit' else 'Create a fresh commercial visual.'
+    if len(parts) > 1:
+        task = ('Use all supplied photos in their numbered input order as references for one finished visual. '
+                'Preserve each distinct product, colour and packaging; do not drop or duplicate products unless the brief says so.')
     parts.append({'text': (task + ' ' + frame + ' Do not add prices, new logos, text or claims. '
                            'Do not remove any watermark. User brief: ' + brief.strip())})
     return req, {'contents': [{'role': 'user', 'parts': parts}],
@@ -126,11 +143,11 @@ def openai_request(model, key, payload):
     if config['aspectRatio'] != '1:1':
         raise ValueError
     parts = payload['contents'][0]['parts']
-    photo = parts[0].get('inlineData')
+    photos = [item['inlineData'] for item in parts[:-1]]
     prompt = parts[-1]['text']
     opts = {'model': model, 'prompt': prompt, 'quality': 'medium',
             'size': OPENAI_SIZES[config['aspectRatio']], 'n': 1, 'output_format': 'png'}
-    if photo:
+    if photos:
         # File is already checked by prepare(); never accept a URL, file ID or remote fetch.
         path = 'edits'
         boundary = 'beshare-' + secrets.token_hex(24)
@@ -139,11 +156,12 @@ def openai_request(model, key, payload):
             encoded.extend((f'--{boundary}\r\n'.encode(),
                             f'Content-Disposition: form-data; name="{field}"\r\n\r\n'.encode(),
                             str(value).encode('utf-8'), b'\r\n'))
-        encoded.extend((f'--{boundary}\r\n'.encode(),
-                        b'Content-Disposition: form-data; name="image[]"; filename="poster.jpg"\r\n',
-                        b'Content-Type: image/jpeg\r\n\r\n',
-                        base64.b64decode(photo['data'], validate=True), b'\r\n',
-                        f'--{boundary}--\r\n'.encode()))
+        for number, photo in enumerate(photos, 1):
+            encoded.extend((f'--{boundary}\r\n'.encode(),
+                            f'Content-Disposition: form-data; name="image[]"; filename="photo-{number}.jpg"\r\n'.encode(),
+                            b'Content-Type: image/jpeg\r\n\r\n',
+                            base64.b64decode(photo['data'], validate=True), b'\r\n'))
+        encoded.append(f'--{boundary}--\r\n'.encode())
         body = b''.join(encoded)
         content_type = f'multipart/form-data; boundary={boundary}'
     else:
