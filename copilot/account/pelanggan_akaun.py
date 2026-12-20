@@ -350,6 +350,9 @@ def dispatch(method, path, origin, authorization, body, connect, postgres, secre
             return _saya(conn, ph, user_id)
         if method == 'GET' and path == '/api/akaun/copilot/sesi':
             return _copilot_sesi(conn, ph, read_session(_bearer(authorization), secret, stamp))
+        if path == '/api/akaun/copilot/studio-visual':
+            from pelanggan_studio_visual import dispatch_visual
+            return dispatch_visual(method, conn, postgres, user_id, payload)
         if path.startswith('/api/akaun/copilot/'):
             from pelanggan_copilot import dispatch_copilot
             return dispatch_copilot(method, path, conn, postgres, user_id, payload, stamp)
