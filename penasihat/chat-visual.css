@@ -15,3 +15,11 @@
 
 #cv-controls[hidden]{display:none!important}
 
+
+.cv-draft {flex-wrap:wrap}
+.cv-thumbs {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:.45rem;list-style:none;padding:0;margin:0;width:100%;order:3}
+.cv-thumbs[hidden]{display:none}
+.cv-tile {display:grid;grid-template-columns:40px minmax(0,1fr) 34px;align-items:center;gap:.3rem;padding:.25rem;border:1px solid var(--garis);border-radius:.55rem;font-size:.75rem;min-width:0}
+.cv-tile img{width:40px;height:40px}
+.cv-tile span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cv-tile button{width:34px;min-height:42px;color:var(--dakwat);background:var(--pilih);border:0;border-radius:.35rem;font-size:1.15rem;cursor:pointer}
