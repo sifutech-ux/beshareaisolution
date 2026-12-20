@@ -4,7 +4,7 @@
   const api='/api/akaun/copilot/studio-visual'
   const input=document.getElementById('tulis'), send=document.getElementById('hantar')
   const kinds=new Set(['image/png','image/jpeg','image/webp'])
-  let owner=null, identity=null, epoch=0, sequence=0, fileSequence=0, pending=false, allowed=false, checking=false, checked=false, loading=false, attachment=null, choice=null, cards=[]
+  let owner=null, identity=null, epoch=0, sequence=0, fileSequence=0, pending=false, allowed=false, checking=false, checked=false, loading=false, attachments=[], maxPhotos=1, choice=null, cards=[]
   const createPrompt=/^(?:(?:tolong|boleh(?: tak)?)\s+)?(?:buat(?:kan)?|cipta(?:kan)?|jana(?:kan)?|hasilkan)\s+(?:satu\s+)?(?:gambar|imej|visual|poster)\b/i
   const referPrompt=/(?:\b(?:edit|ubah|sunting|betulkan)\b.{0,35}\b(?:gambar|imej|visual|poster|latar|background)\b|\b(?:gambar|imej|visual|poster)\s+(?:tadi|tu|ini)\b|^(?:tukar|ubah|cerahkan|gelapkan)\s+(?:latar|background|sudut)|^(?:rapatkan|halakan)\s+(?:dua-dua\s+)?produk)/i
   const copyPrompt=/^(?:tolong\s+)?(?:tukar|ubah|betulkan|ganti|edit|masukkan|kekalkan)\s+(?:nama hadiah|wording|harga|tajuk|ejaan|ayat|logo|teks)\b/i
@@ -150,14 +150,14 @@
     e('options').hidden=!open;e('plus').setAttribute('aria-expanded',String(open))
   }
   function unattach(){
-    if(attachment)URL.revokeObjectURL(attachment.url)
-    attachment=null;e('thumb').removeAttribute('src');e('file').value=''
+    for(const item of attachments)URL.revokeObjectURL(item.url)
+    attachments=[];e('thumb')?.removeAttribute('src');e('file').value=''
   }
   function clear(){
     fileSequence++;loading=false;unattach();choice=null;draft()
   }
   function reset(){
-    epoch++;sequence=0;owner=null;identity=null;pending=false;allowed=false;checking=false;checked=false;e('controls').hidden=true;menu(false);clear()
+    epoch++;sequence=0;maxPhotos=1;e('file').multiple=false;owner=null;identity=null;pending=false;allowed=false;checking=false;checked=false;e('controls').hidden=true;menu(false);clear()
     for(const card of cards)URL.revokeObjectURL(card.url)
     cards=[];document.querySelectorAll('#log .cv-card').forEach(x=>x.remove());send.removeAttribute('aria-busy');note('')
     if(e('quota')){e('quota').hidden=true;e('quota').textContent=''}
@@ -172,6 +172,9 @@
       mintaAkaun(api).then(a=>{
         if(id!==epoch)return
         allowed=a.status===200&&Boolean(a.data?.available)
+        maxPhotos=allowed&&e('thumbs')&&a.data?.max_photos===4?4:1
+        e('file').multiple=maxPhotos>1
+        e('add').textContent=maxPhotos>1?'Tambah gambar (hingga 4)':'Tambah gambar'
         e('controls').hidden=!allowed
         quota(a.data)
         if(a.data?.next_operation==='create')note('Pratonton pemilik: cipta satu gambar dahulu, kemudian sunting hasilnya.')
@@ -183,11 +186,35 @@
   function draft(){
     e('draft').hidden=!choice
     e('note').hidden=!choice
-    e('thumb').hidden=!attachment
-    e('draft-label').textContent=attachment
-      ? attachment.name
-      : choice?.kind==='edit' ? 'Edit gambar versi '+choice.version
-        : choice?.kind==='attach' ? (loading?'Menyediakan pratonton…':'Pilihan gambar belum sedia') : 'Cipta gambar baharu'
+    const bar=e('thumbs'), legacy=e('thumb')
+    if(legacy){
+      legacy.hidden=Boolean(bar)||!attachments.length
+      if(!bar&&attachments[0])legacy.src=attachments[0].url
+    }
+    if(bar){
+      bar.replaceChildren()
+      for(const [index,item] of attachments.entries()){
+        const tile=document.createElement('li');tile.className='cv-tile'
+        const pic=document.createElement('img');pic.src=item.url;pic.alt=''
+        const label=document.createElement('span');label.textContent=(index+1)+'. '+item.name
+        const remove=document.createElement('button');remove.type='button';remove.textContent='×'
+        remove.setAttribute('aria-label','Buang gambar '+(index+1)+': '+item.name)
+        remove.addEventListener('click',()=>{
+          if(pending||loading)return
+          attachments=attachments.filter(x=>x!==item)
+          URL.revokeObjectURL(item.url)
+          if(!attachments.length)choice=null
+          draft();note('');e('plus').focus()
+        })
+        tile.append(pic,label,remove);bar.append(tile)
+      }
+      bar.hidden=!attachments.length
+    }
+    e('remove').textContent=attachments.length>1?'Buang semua':'Buang'
+    e('draft-label').textContent=loading?'Menyediakan pratonton…'
+      : attachments.length?bar?attachments.length+' / '+maxPhotos+' gambar':attachments[0].name
+        : choice?.kind==='edit'?'Edit gambar versi '+choice.version
+          : choice?.kind==='attach'?'Pilihan gambar belum sedia':'Cipta gambar baharu'
   }
   function imageURL(blob){return URL.createObjectURL(blob)}
   async function fileImage(blob){
@@ -195,17 +222,19 @@
     try{const img=new Image();img.src=url;await img.decode();return img}
     finally{URL.revokeObjectURL(url)}
   }
-  async function pack(blob){
+  async function pack(blob,limit=440_000){
     const img=await fileImage(blob)
     if(img.naturalWidth*img.naturalHeight>30_000_000)throw Error('Resolusi terlalu besar. Pilih gambar yang lebih kecil.')
-    const scale=Math.min(1,1000/Math.max(img.naturalWidth,img.naturalHeight))
-    const canvas=document.createElement('canvas')
-    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale))
-    const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height)
-    for(const q of [.88,.72,.55,.40]){
-      const packed=canvas.toDataURL('image/jpeg',q)
-      const data=packed.slice(packed.indexOf(',')+1)
-      if(data.length<=440_000)return {mime:'image/jpeg',data}
+    const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d')
+    for(const edge of (limit===440_000?[1000]:[900,750,600])){
+      const scale=Math.min(1,edge/Math.max(img.naturalWidth,img.naturalHeight))
+      canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale))
+      ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height)
+      for(const q of [.88,.72,.55,.40]){
+        const packed=canvas.toDataURL('image/jpeg',q)
+        const data=packed.slice(packed.indexOf(',')+1)
+        if(data.length<=limit)return {mime:'image/jpeg',data}
+      }
     }
     throw Error('Gambar terlalu besar selepas dikecilkan.')
   }
@@ -238,7 +267,7 @@
     if(!owner)return
     for(const card of cards)if(card.anchor===item)add(host,card)
   }
-  async function handle(teks,mode,source){
+  async function handle(teks,mode,sources){
     if(!ensure())return note('Log masuk untuk menggunakan fungsi gambar.')
     const id=epoch, anchor=keadaan.mesej.at(-1), rid=crypto.randomUUID()
     pending=true;send.setAttribute('aria-busy','true')
@@ -253,10 +282,23 @@
       if(access.data.next_operation&&access.data.next_operation!==mode){
         throw Error(access.data.next_operation==='create'?'Cipta satu gambar dahulu untuk pratonton ini.':'Sunting satu gambar untuk menamatkan pratonton ini.')
       }
-      const photo=mode==='edit'?await pack(source):undefined
+      const media={}
+      if(mode==='edit'){
+        if(sources.length>1){
+          if(access.data?.max_photos!==4)throw Error('Beberapa gambar belum tersedia. Lampiran masih ada.')
+          const photos=[]
+          for(const source of sources){
+            photos.push(await pack(source,Math.floor(440_000/sources.length)))
+            if(id!==epoch||!ensure())return
+          }
+          media.photos=photos
+        }else{
+          media.photo=await pack(sources[0])
+        }
+      }
       if(id!==epoch||!ensure())return
       note('Sedang menyediakan gambar…')
-      const r=await mintaAkaun(api,{method:'POST',badan:{request_id:rid,mode,ratio:'1:1',kind:'product',brief:teks,photo}})
+      const r=await mintaAkaun(api,{method:'POST',badan:{request_id:rid,mode,ratio:'1:1',kind:'product',brief:teks,...media}})
       if(id!==epoch||!ensure())return
       if(access.data?.eligible&&Number.isInteger(r.data?.remaining))quota({eligible:true,remaining:r.data.remaining})
       if(r.status!==200||!r.data?.image)throw Error(r.data?.error||'Gambar tidak siap. Tiada cubaan semula automatik.')
@@ -276,12 +318,17 @@
   }
   function submit(teks){
     if(!ensure())return false
+    if(loading){note('Tunggu gambar sedia sebelum hantar.');return true}
     const select=choice?.kind==='edit'?cards.find(x=>x.version===choice.version):cards.at(-1)
-    const wordingIntent=choice?.kind!=='create'&&wordsIntent.test(teks)&&(choice||attachment||select&&/^(?:tolong\s+)?(?:buat(?:kan)?|tambah(?:kan)?|masukkan|letak(?:kan)?|pilih(?:kan)?|tulis(?:kan)?|susun|ubah|tukar|ganti|kemaskan|besarkan|kecilkan|nak)\b/i.test(teks))
+    const wordingIntent=choice?.kind!=='create'&&wordsIntent.test(teks)&&(choice||attachments.length||select&&/^(?:tolong\s+)?(?:buat(?:kan)?|tambah(?:kan)?|masukkan|letak(?:kan)?|pilih(?:kan)?|tulis(?:kan)?|susun|ubah|tukar|ganti|kemaskan|besarkan|kecilkan|nak)\b/i.test(teks))
     if(wordingIntent){
       if(sibuk||pending||loading){note('Tunggu proses semasa selesai dahulu.');return true}
-      const source=attachment?.file??select?.blob
-      const target=attachment?null:select
+      if(attachments.length>1){
+        note('Gabungkan gambar dahulu, kemudian minta Copilot tambah wording pada hasilnya. Tiada gambar dihantar.')
+        return true
+      }
+      const source=attachments[0]?.file??select?.blob
+      const target=attachments.length?null:select
       if(!source){note('Lampirkan gambar dahulu.');return true}
       if(!target?.wording&&/^(?:tolong\s+)?(?:ganti|tukar|ubah|buang|padam)\s+(?:wording|tajuk|ayat|teks|font)\b/i.test(teks)){
         note('Copilot belum boleh menggantikan teks yang sudah melekat pada gambar. Untuk tambah tajuk, sebut “Tambah wording”.')
@@ -296,12 +343,12 @@
     if(pending){note('Satu gambar sedang diproses. Tunggu hasil dahulu.');return true}
     if(sibuk){note('Copilot masih membalas. Cuba semula selepas balasan siap.');return true}
     if(!teks){note('Tulis arahan untuk gambar sebelum menekan Hantar.');return true}
-    if(loading||(choice?.kind==='attach'&&!attachment)){note('Pilih gambar yang sah dahulu, atau tekan Buang.');return true}
+    if(loading||(choice?.kind==='attach'&&!attachments.length)){note('Pilih gambar yang sah dahulu, atau tekan Buang.');return true}
     const create=choice?.kind==='create'||(!choice&&createPrompt.test(teks))
     const target=choice?.kind==='edit'?cards.find(x=>x.version===choice.version):cards.at(-1)
-    const source=attachment?.file??target?.blob
-    if(!create&&!source){note('Gambar itu tiada dalam sesi ini. Tambah gambar asal atau pilih Cipta gambar.');return true}
-    if(!choice&&(create||source)){
+    const sources=attachments.length?attachments.map(x=>x.file):target?[target.blob]:[]
+    if(!create&&!sources.length){note('Gambar itu tiada dalam sesi ini. Tambah gambar asal atau pilih Cipta gambar.');return true}
+    if(!choice&&(create||sources.length)){
       choice=create?{kind:'create'}:{kind:'edit',version:target?.version}
       draft()
       note('Semak nota privasi di bawah. Tekan Hantar sekali lagi untuk teruskan.')
@@ -311,28 +358,43 @@
       note('Untuk tajuk baharu, taip “Tambah wording yang sesuai”. Menggantikan harga atau logo yang sudah melekat pada gambar belum disokong.')
       return true
     }
-    handle(teks,create?'create':'edit',source)
+    handle(teks,create?'create':'edit',sources)
     return true
   }
   e('plus').addEventListener('click',()=>{if(ensure())menu(e('options').hidden)})
   e('controls').addEventListener('keydown',event=>{if(event.key==='Escape'&&!e('options').hidden){event.stopPropagation();menu(false);e('plus').focus()}})
   document.addEventListener('pointerdown',event=>{if(!e('controls').contains(event.target))menu(false)})
-  e('add').addEventListener('click',()=>{menu(false);if(!pending&&ensure())e('file').click()})
+  e('add').addEventListener('click',()=>{
+    menu(false)
+    if(pending||loading||!ensure()||!allowed)return
+    if(maxPhotos>1&&attachments.length>=maxPhotos)return note('Had 4 gambar. Buang satu sebelum menambah gambar lain.')
+    e('file').click()
+  })
   e('create').addEventListener('click',()=>{menu(false);if(pending||!ensure())return;clear();choice={kind:'create'};draft();note('');input.focus()})
   e('remove').addEventListener('click',()=>{if(!pending){clear();note('');input.focus()}})
   e('file').addEventListener('change',async()=>{
-    const file=e('file').files[0]
-    if(!file||pending||!ensure())return
-    unattach();const id=++fileSequence,cap=epoch
-    choice={kind:'attach'};loading=true;draft()
+    const files=Array.from(e('file').files)
+    e('file').value=''
+    if(!files.length||loading||pending||!ensure()||!allowed)return
+    const replace=maxPhotos===1
+    if((replace?0:attachments.length)+files.length>maxPhotos){
+      note(maxPhotos===1?'Pilih satu gambar untuk akaun ini.':'Maksimum 4 gambar. Pilihan sebelumnya kekal.')
+      return
+    }
+    const id=++fileSequence,cap=epoch
+    loading=true;draft()
+    const ready=[]
     try{
-      if(!kinds.has(file.type)||file.size>10_000_000)throw Error('Pilih PNG, JPEG atau WebP sehingga 10 MB.')
-      const img=await fileImage(file)
-      if(img.naturalWidth*img.naturalHeight>30_000_000)throw Error('Resolusi terlalu besar. Pilih gambar yang lebih kecil.')
-      if(id!==fileSequence||cap!==epoch)return
-      const filename=file.name.length>80?file.name.slice(0,76)+'…':file.name
-      attachment={file,name:filename,url:imageURL(file)}
-      e('thumb').src=attachment.url
+      for(const file of files){
+        if(!kinds.has(file.type)||file.size>10_000_000)throw Error('Pilih PNG, JPEG atau WebP sehingga 10 MB setiap gambar.')
+        const img=await fileImage(file)
+        if(img.naturalWidth*img.naturalHeight>30_000_000)throw Error('Resolusi terlalu besar. Pilih gambar yang lebih kecil.')
+        if(id!==fileSequence||cap!==epoch)return
+        ready.push(file)
+      }
+      if(replace)unattach()
+      attachments.push(...ready.map(file=>({file,name:file.name.length>80?file.name.slice(0,76)+'…':file.name,url:imageURL(file)})))
+      choice={kind:'attach'}
       note('');input.focus()
     }catch(err){if(id===fileSequence&&cap===epoch)note(err.message||'Gambar tidak boleh dibaca.')}
     finally{if(id===fileSequence&&cap===epoch){loading=false;draft()}}
