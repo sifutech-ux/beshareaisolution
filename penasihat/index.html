@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="../styles.css?v=20260929" />
     <link rel="stylesheet" href="penasihat.css?v=20261127-aurora-v2" />
     <link rel="stylesheet" href="bijak.css?v=20261113voice2" />
+    <link rel="stylesheet" href="chat-visual.css?v=3" />
     <link rel="stylesheet" href="harga.css?v=20261213-editor" />
     <link rel="stylesheet" href="hasil.css?v=20261114a" />
     <link rel="stylesheet" href="../assets/aurora-app.css?v=20261125-1" />
@@ -234,6 +235,14 @@
             <div class="hasil-toolbar"><button type="button" class="butang butang-senyap" data-hasil-koleksi>Koleksi draf & ringkasan</button><button type="button" class="butang butang-senyap" id="hasil-suara-sambung" hidden>Semak sesi suara terakhir</button></div>
             <div id="log" class="log" aria-live="polite"></div>
             <form id="mesej" class="mesej">
+              <div id="cv-controls" class="cv-controls" hidden>
+                <button type="button" id="cv-plus" class="cv-plus" aria-label="Tambah ke mesej" aria-expanded="false" aria-controls="cv-options">+</button>
+                <div id="cv-options" class="cv-options" hidden>
+                  <button type="button" id="cv-add">Tambah gambar</button>
+                  <button type="button" id="cv-create">Cipta gambar</button>
+                </div>
+                <input type="file" id="cv-file" accept="image/jpeg,image/png,image/webp" hidden>
+              </div>
               <label class="sr" for="tulis">Mesej kepada penasihat</label>
               <textarea id="tulis" maxlength="600" rows="1" enterkeyhint="send" placeholder="Tulis mesej…"></textarea>
               <div class="mesej-aksi">
@@ -241,6 +250,13 @@
                 <button type="submit" id="hantar" aria-label="Hantar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h12M13 6l6 6-6 6"/></svg></button>
               </div>
             </form>
+            <div id="cv-draft" class="cv-draft" hidden aria-label="Gambar dalam draf">
+              <img id="cv-thumb" alt="Pratonton lampiran" hidden>
+              <span id="cv-draft-label"></span>
+              <button type="button" id="cv-remove" class="pautan-kecil">Buang</button>
+            </div>
+            <p id="cv-note" class="cv-note" hidden>Gambar dihantar kepada pembekal AI hanya apabila anda menekan Hantar. Gambar dalam chat ini tidak disimpan selepas halaman dimuat semula.</p>
+            <p id="cv-status" class="cv-note cv-status" role="status" aria-live="polite" hidden></p>
             <p id="status" class="status" role="status"></p>
             <button type="button" id="cuba-lagi" class="butang butang-senyap" hidden>Cuba lagi</button>
             <p class="nota">Akaun ini ingat perniagaan dan langkah minggu ini. Penasihat ini bantu fikir perniagaan. Cukai, undang-undang, dan SSM perlu dirujuk kepada orang yang berkelayakan.</p>
@@ -452,7 +468,8 @@
     <script src="hasil-core.js?v=20261114a" defer></script>
     <script src="hasil.js?v=20261114a" defer></script>
     <script src="bijak.js?v=20261124live1" defer></script>
-    <script src="penasihat.js?v=20261124-akses" defer></script>
+    <script src="chat-visual.js?v=3" defer></script>
+    <script src="penasihat.js?v=20261220-owner-visual" defer></script>
     <script src="bil.js?v=20261211billing" defer></script>
 </body>
 </html>
