@@ -27,7 +27,7 @@ def setting():
         if (not 1_700_000_000 <= start <= 2_500_000_000 or not SEN <= cap <= 1_000_000_000
                 or not 1 <= max_calls <= 10_000
                 or not re.fullmatch(r'launch-[a-z0-9-]{1,32}', campaign)
-                or len(free) != 4 or not all(ID.fullmatch(x) for x in free)
+                or len(free) != 3 or not all(ID.fullmatch(x) for x in free)
                 or not re.fullmatch(r'org-[a-zA-Z0-9]+', org)
                 or not re.fullmatch(r'proj_[a-zA-Z0-9]+', project)):
             return None
