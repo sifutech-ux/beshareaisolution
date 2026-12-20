@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import re
 
-from pelanggan_studio_visual import OPENAI_MODEL, call_openai, prepare
+from pelanggan_studio_visual import MAX_PHOTOS, OPENAI_MODEL, call_openai, prepare
 
 MONTHLY = 10
 SEN = 50_000  # Micro-USD reserved per uncertain or in-flight attempt ($0.05).
@@ -102,11 +102,11 @@ def dispatch(method, conn, postgres, owner, payload, now):
         remaining = max(0, MONTHLY-count())
         reason = 'month_limit' if not remaining else ('paused' if attempts >= max_calls or reserved + SEN > cap else '')
         return 200, {'ok': True, 'eligible': True, 'available': not reason,
-                     'remaining': remaining, 'provider': 'openai', 'reason': reason}
+                     'remaining': remaining, 'provider': 'openai', 'reason': reason, 'max_photos': MAX_PHOTOS}
     try:
         if payload.get('ratio') != '1:1':
             raise ValueError
-        rid, outbound = prepare(payload)
+        rid, outbound = prepare(payload, max_photos=MAX_PHOTOS)
     except ValueError:
         return 400, {'error': 'Semak arahan atau gambar asal. Fasa ini menyokong gambar segi empat sama.'}
     # Lock the shared budget row first so contenders cannot reserve the same remaining capacity.
