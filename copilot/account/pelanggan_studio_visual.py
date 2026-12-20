@@ -6,6 +6,7 @@ import os
 import re
 import secrets
 import urllib.request
+from pathlib import Path
 
 PATH = '/api/akaun/copilot/studio-visual'
 PER_ACCOUNT = 3
@@ -47,7 +48,15 @@ def settings(owner):
             return None
         if mode == 'owner-preview':
             # The production preview uses a separately provisioned secret, without fallback.
-            key = os.getenv('COPILOT_VISUAL_PREVIEW_OPENAI_KEY', '').strip()
+            key_path = os.getenv('COPILOT_VISUAL_PREVIEW_OPENAI_KEY_FILE')
+            if key_path:
+                try:
+                    with Path(key_path).open(encoding='ascii') as f:
+                        key = f.read(512).strip()
+                except (OSError, UnicodeError):
+                    return None
+            else:
+                key = os.getenv('COPILOT_VISUAL_PREVIEW_OPENAI_KEY', '').strip()
     else:
         return None
     if not key or any(ch.isspace() for ch in key):
@@ -141,8 +150,14 @@ def openai_request(model, key, payload):
         path = 'generations'
         body = json.dumps(opts).encode()
         content_type = 'application/json'
-    return urllib.request.Request('https://api.openai.com/v1/images/' + path, data=body, method='POST',
-                                  headers={'Authorization': 'Bearer ' + key, 'Content-Type': content_type})
+    headers = {'Authorization': 'Bearer ' + key, 'Content-Type': content_type}
+    org = os.getenv('COPILOT_VISUAL_OPENAI_ORGANIZATION', '')
+    project = os.getenv('COPILOT_VISUAL_OPENAI_PROJECT', '')
+    if org or project:
+        if not re.fullmatch(r'org-[a-zA-Z0-9]+', org) or not re.fullmatch(r'proj_[a-zA-Z0-9]+', project):
+            raise ValueError
+        headers.update({'OpenAI-Organization': org, 'OpenAI-Project': project})
+    return urllib.request.Request('https://api.openai.com/v1/images/' + path, data=body, method='POST', headers=headers)
 
 
 def call_openai(model, key, payload):
@@ -216,10 +231,22 @@ def dispatch_visual(method, conn, postgres, owner, payload):
         row = cur.fetchone()
         remaining = max(0, min(owner_cap - owner_used, pilot_cap - (row[0] if row else 0)))
         conn.commit()
-        return 200, {'ok': True, 'available': remaining > 0, 'remaining': remaining, 'provider': provider}
+        status = {'ok': True, 'available': remaining > 0, 'remaining': remaining, 'provider': provider}
+        if mode == 'owner-preview' and remaining:
+            status['next_operation'] = 'create' if owner_used == 0 else 'edit'
+        return 200, status
     if owner_used >= owner_cap:
         conn.rollback()
         return 429, {'error': 'Kuota percubaan akaun telah habis.'}
+    if mode == 'owner-preview':
+        cur.execute(f'SELECT 1 FROM studio_visual_attempt WHERE pilot={ph} AND owner_id={ph} AND request_id={ph}',
+                    (pilot, owner, rid))
+        if cur.fetchone():
+            conn.rollback()
+            return 409, {'error': 'Permintaan visual ini telah diterima. Ia tidak akan dihantar dua kali.'}
+        if owner_used != (0 if payload['mode'] == 'create' else 1):
+            conn.rollback()
+            return 409, {'error': 'Pratonton ini untuk satu Cipta gambar, diikuti satu suntingan.'}
     cur.execute(f'INSERT INTO studio_visual_attempt VALUES ({ph},{ph},{ph}) ON CONFLICT DO NOTHING', (pilot, owner, rid))
     if cur.rowcount != 1:
         conn.rollback()
