@@ -13,13 +13,14 @@ const PERINGKAT = {
   jual: 'Sudah jual',
   kembang: 'Nak kembangkan',
 }
-const SKRIN_MEJA = ['utama', 'nasihat', 'pelan', 'angka', 'profil']
+const SKRIN_MEJA = ['utama', 'nasihat', 'ai-live', 'pelan', 'angka', 'profil']
 const TAJUK = {
   muat: 'Membuka',
   pintu: 'Masuk',
   mula: 'Mula',
   utama: 'Utama',
   nasihat: 'Nasihat',
+  'ai-live': 'AI Live',
   pelan: 'Pelan',
   angka: 'Angka',
   profil: 'Profil',
@@ -34,7 +35,6 @@ const status = document.getElementById('status')
 const ralat = document.getElementById('ralat-borang')
 const tulis = document.getElementById('tulis')
 const hantar = document.getElementById('hantar')
-const cakap = document.getElementById('cakap')
 const jalur = document.getElementById('jalur-akaun')
 
 let keadaan = null
@@ -836,11 +836,6 @@ function ayatNasihat(kod, data) {
   return 'Nasihat akaun tidak dapat dihubungi. Jawapan tidak diterima dan tidak disimpan.'
 }
 
-function setCakap(rakam) {
-  cakap.classList.toggle('rakam', rakam)
-  cakap.setAttribute('aria-label', rakam ? 'Berhenti' : 'Cakap')
-}
-
 function tunjukUlang(boleh) {
   document.getElementById('cuba-lagi').hidden = !boleh
 }
@@ -858,7 +853,6 @@ async function hantarTeks(teks, mainkan, ulang = false) {
   }
   sibuk = true
   hantar.disabled = true
-  cakap.disabled = true
   tunjukUlang(false)
   status.dataset.nasihat = ''
   try {
@@ -957,7 +951,6 @@ async function hantarTeks(teks, mainkan, ulang = false) {
   } finally {
     sibuk = false
     hantar.disabled = false
-    cakap.disabled = false
     status.classList.remove('sedang')
   }
 }
@@ -1012,14 +1005,11 @@ async function mainSuara(item, butang) {
 
 function failCakap(mesej) {
   status.textContent = mesej
-  setCakap(false)
-  cakap.disabled = false
   hantar.disabled = false
 }
 
 async function hantarRakaman(blob) {
   sibuk = true
-  cakap.disabled = true
   hantar.disabled = true
   status.textContent = 'Menyusun apa yang awak cakap…'
   try {
@@ -1042,7 +1032,6 @@ async function hantarRakaman(blob) {
       throw new Error(typeof data.error === 'string' ? data.error : 'Suara tidak jelas. Cuba cakap sekali lagi, atau tulis mesej.')
     }
     sibuk = false
-    cakap.disabled = false
     hantar.disabled = false
     status.textContent = ''
     await hantarTeks(data.teks, true)
@@ -1090,7 +1079,6 @@ async function togolCakap() {
   rakaman.onstop = () => {
     clearTimeout(masaRakam)
     if (media) media.getTracks().forEach((track) => track.stop())
-    setCakap(false)
     const blob = new Blob(ketulan, { type: rakaman.mimeType || jenis || 'audio/webm' })
     if (blob.size < 800) {
       failCakap('Suara tidak jelas. Cuba cakap sekali lagi, atau tulis mesej.')
@@ -1099,7 +1087,6 @@ async function togolCakap() {
     hantarRakaman(blob)
   }
   rakaman.start()
-  setCakap(true)
   hantar.disabled = true
   status.textContent = 'Cakap sekarang. Tekan Berhenti bila siap.'
   masaRakam = setTimeout(() => {
@@ -1840,9 +1827,6 @@ document.getElementById('tukar-profil').addEventListener('click', () => tunjukBo
 document.getElementById('keluar').addEventListener('click', () => keluarAkaun())
 document.getElementById('keluar-profil').addEventListener('click', () => keluarAkaun())
 document.getElementById('konflik-muat').addEventListener('click', () => muatSalinanPelayan())
-cakap.addEventListener('click', () => {
-  BeshareBijak.openVoice()
-})
 document.getElementById('mesej').addEventListener('submit', (event) => {
   event.preventDefault()
   const teks = tulis.value.replace(/\s+/g, ' ').trim()

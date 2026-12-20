@@ -249,6 +249,7 @@ img.jenama__tanda {
 body[data-skrin="muat"] [data-layar="muat"],
 body[data-skrin="pintu"] [data-layar="pintu"],
 body[data-skrin="utama"] [data-layar="utama"],
+body[data-skrin="ai-live"] [data-layar="ai-live"],
 body[data-skrin="pelan"] [data-layar="pelan"],
 body[data-skrin="angka"] [data-layar="angka"],
 body[data-skrin="profil"] [data-layar="profil"] { display: block; }
@@ -415,7 +416,7 @@ body[data-skrin="nasihat"] [data-layar="nasihat"] {
   bottom: 0;
   z-index: 6;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 2px;
   padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
   background: color-mix(in srgb, var(--latar) 86%, transparent);
@@ -534,7 +535,6 @@ body[data-skrin="mula"] .borang { display: flex; flex-direction: column; }
 .ringkas-aksi { display: flex; gap: 4px; flex: 0 0 auto; }
 .ringkas-aksi button { padding: 0 8px; font-size: 13px; }
 .ringkas button,
-#cakap,
 .dengar,
 .salin-pelan { background: transparent; color: var(--biru); }
 
@@ -604,7 +604,6 @@ body[data-skrin="mula"] .borang { display: flex; flex-direction: column; }
   resize: none;
 }
 .mesej-aksi { display: flex; gap: 8px; }
-#cakap,
 #hantar {
   width: 44px;
   min-width: 44px;
@@ -612,7 +611,6 @@ body[data-skrin="mula"] .borang { display: flex; flex-direction: column; }
   padding: 0;
   border-radius: 14px;
 }
-#cakap.rakam { background: var(--rakam); color: #fff; border-color: transparent; }
 #hantar svg { stroke: currentColor; }
 
 .senarai-tugas { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -1041,6 +1039,7 @@ html { background: var(--latar); }
   .kad-tindakan .senarai-tugas .butang { width: auto; flex-basis: auto; margin-left: 28px; }
 }
 @media (max-width: 479px) {
+  .kaki button { font-size: 10px; white-space: nowrap; }
   .kandungan { padding-inline: 16px; }
   .palang { padding-inline: 16px; }
   .kad { padding: 20px; }
@@ -1085,3 +1084,6 @@ html { background: var(--latar); }
 @media (min-width: 960px) {
   .meja .palang-jenama.bs-brand { display: none; }
 }
+
+.suara-layar { max-width: 860px; margin-inline: auto; }
+.suara-layar .sapa { margin-bottom: 14px; }

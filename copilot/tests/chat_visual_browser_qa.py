@@ -12,6 +12,13 @@ with sync_playwright() as p:
     for w in (int(os.environ.get('CV_WIDTH','390')),):
         ctx=browser.new_context(viewport={'width':w,'height':990},accept_downloads=True)
         page=ctx.new_page()
+        page.add_init_script("""
+          window.fixtureMicrophoneRequests = 0;
+          localStorage.setItem("beshare-tema", "gelap");
+          Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+            value: async () => { window.fixtureMicrophoneRequests++; throw new Error('Microphone disabled in UI test'); }
+          });
+        """)
         page.goto('http://localhost:8000/qa')
         page.get_by_role('button',name='Buka akaun ujian').click()
         page.get_by_role('button',name='Tanya Copilot',exact=True).click()
@@ -69,15 +76,33 @@ with sync_playwright() as p:
             expect(el('status')).to_contain_text('Gambar sebelumnya kekal.')
             expect(cards).to_have_count(2)
             page.unroute(api)
+            el('remove').click()
         message.fill('Beri saya nasihat jualan minggu ini.')
         page.locator('#hantar').click()
         expect(page.locator('#log')).to_contain_text('Respons contoh: Fokus',timeout=14000)
         assert len(advice)==1
         expect(cards).to_have_count(2)
-        page.locator('#cakap').click()
+        before_navigation = len(sends)
+        expect(page.locator('#cakap')).to_have_count(0)
+        expect(page.locator('#suara-buka')).to_be_hidden()
+        expect(page.locator('#sembang')).to_be_visible()
+        page.locator('button[data-pergi="ai-live"]:visible').click()
+        expect(page).to_have_url('http://localhost:8000/penasihat/#ai-live')
+        expect(page.locator('#ai-live-tajuk')).to_be_focused()
+        expect(page.locator('#sembang')).to_be_hidden()
+        expect(page.locator('#suara-panel')).to_be_hidden()
+        if os.getenv('CV_AI_LIVE_SHOT'):
+            page.add_style_tag(content="#qa-suara{display:none!important}")
+            page.screenshot(path=Path(os.environ['CV_AI_LIVE_SHOT']) / f'Copilot-AI-Live-{w}px.png')
+        page.locator('#suara-buka').click()
         expect(page.locator('#suara-panel')).to_be_visible()
+        assert page.evaluate('window.fixtureMicrophoneRequests') == 0
         page.keyboard.press('Escape')
         expect(page.locator('#suara-panel')).to_be_hidden()
+        page.locator('button[data-pergi="nasihat"]:visible').click()
+        expect(page.locator('#sembang')).to_be_visible()
+        expect(cards).to_have_count(2)
+        assert len(sends) == before_navigation
         page.reload()
         expect(page.locator('#mesej')).to_be_visible(timeout=14000)
         expect(cards).to_have_count(0)
