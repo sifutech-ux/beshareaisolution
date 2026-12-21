@@ -294,11 +294,15 @@
     const layout=selected.layout??target?.wording?.layout??(selected.style?null:inferred??null)
     const fontOverride=selected.layout?null:selected.style??target?.wording?.fontOverride??null
     if(sub.length>100)throw Error('Gunakan subtajuk sehingga 100 aksara.')
+    return exportWording(photo,{words,style,position,base,sub,layout,fontOverride},id)
+  }
+  async function exportWording(photo,wording,id){
+    const {words,style,position,sub,layout,fontOverride}=wording
     const canvas=layout?designedPoster(photo,words,layout,sub,position,fontOverride):makeWordImage(photo,words,style,position,sub)
     const blob=await new Promise(r=>canvas.toBlob(r,'image/png'))
     if(id!==epoch||!ensure())return null
     if(!blob)throw Error('Gambar tidak dapat disimpan. Cuba lagi.')
-    return {brief:words,blob,width:canvas.width,height:canvas.height,wording:{words,style,position,base,sub,layout,fontOverride}}
+    return {brief:words,blob,width:canvas.width,height:canvas.height,wording}
   }
   function keepCard(card, keep){
     cards.push(card)
@@ -454,7 +458,7 @@
     if(!owner)return
     for(const card of cards)if(card.anchor===item)add(host,card)
   }
-  async function handle(teks,mode,sources,combined=false){
+  async function handle(teks,mode,sources,combined=false,keepCopy=null){
     if(!ensure())return note('Log masuk untuk menggunakan fungsi gambar.')
     const mixedCopy=combined?mixedCopyPlan(teks):null
     if(mixedCopy?.ambiguous)return note('Nyatakan tajuk tepat dalam tanda petik selepas perkataan tajuk. Contoh: tambah tajuk “Set Jimat Premium”. Tiada gambar dihantar.')
@@ -497,9 +501,11 @@
       if(id!==epoch||!ensure())return
       let out={brief:teks,blob,width:decoded.naturalWidth,height:decoded.naturalHeight}
       let titleMissing=false
-      if(combined){
+      if(combined||keepCopy){
         try{
-          const result=await renderWording(teks,blob,{brief:visualBrief},id,mixedCopy)
+          const result=keepCopy
+            ?await exportWording(decoded,{...keepCopy.wording,base:blob},id)
+            :await renderWording(teks,blob,{brief:visualBrief},id,mixedCopy)
           if(!result||id!==epoch||!ensure())return
           out=result
         }catch{
@@ -507,12 +513,13 @@
           titleMissing=true
         }
       }
-      const card={...out,version:++sequence,anchor,url:imageURL(out.blob),...(combined?{request:teks}:{})}
-      keepCard(card)
+      const card={...out,version:++sequence,anchor,url:imageURL(out.blob),...(combined||keepCopy?{request:teks}:{})}
+      keepCard(card,keepCopy)
       if(input.value.replace(/\s+/g,' ').trim()===teks)input.value=''
       clear();lukis();log.scrollTop=log.scrollHeight
-      note(titleMissing?'Gambar sudah disunting, tetapi tajuk belum dapat ditambah. Minta tambah wording dalam chat ini.'
-        :combined?'Gambar disunting dan tajuk ditambah. Hasil ini kekal dalam sesi tab ini.'
+      note(titleMissing?(keepCopy?'Latar sudah disunting, tetapi hasil baharu tanpa teks asal. Poster sebelumnya kekal.':'Gambar sudah disunting, tetapi tajuk belum dapat ditambah. Minta tambah wording dalam chat ini.')
+        :keepCopy?'Latar disunting. Tajuk dan subtajuk asal dikekalkan dan masih boleh diedit.'
+          :combined?'Gambar disunting dan tajuk ditambah. Hasil ini kekal dalam sesi tab ini.'
           :'Gambar siap. Sambung dengan arahan baharu untuk edit hasil ini. Gambar kekal dalam sesi tab ini sahaja.')
     }catch(err){
       if(id===epoch)note((err instanceof Error?err.message:'Gambar tidak siap.')+(cards.length?' Gambar sebelumnya kekal.':''))
@@ -554,7 +561,12 @@
     if(loading||(choice?.kind==='attach'&&!attachments.length)){note('Pilih gambar yang sah dahulu, atau tekan Buang.');return true}
     const create=choice?.kind==='create'||(!choice&&createPrompt.test(teks))
     const target=choice?.kind==='edit'?cards.find(x=>x.version===choice.version):cards.at(-1)
-    const sources=attachments.length?attachments.map(x=>x.file):target?[target.blob]:[]
+    // Keep a prior poster's copy only for an explicit background-only edit,
+    // not for a new image or a request that also changes text or prices.
+    const backgroundOnly=/^(?:tolong\s+)?(?:tukar|ubah|sunting|ganti|cerahkan|gelapkan)\s+(?:latar(?: belakang)?|background)\b/i.test(teks)
+      && !/\b(?:tajuk|subtajuk|harga|teks|tulisan|wording|font|headline|subtitle)\b|\bRM\s*\d/i.test(teks)
+    const keepCopy=!create&&!mixed&&!attachments.length&&backgroundOnly&&target?.wording?target:null
+    const sources=attachments.length?attachments.map(x=>x.file):target?[keepCopy?.wording.base??target.blob]:[]
     if(!create&&!sources.length){note('Gambar itu tiada dalam sesi ini. Tambah gambar asal atau pilih Cipta gambar.');return true}
     if(!choice&&(create||sources.length)){
       choice=create?{kind:'create'}:{kind:'edit',version:target?.version}
@@ -566,7 +578,7 @@
       note('Untuk tajuk baharu, taip “Tambah wording yang sesuai”. Menggantikan harga atau logo yang sudah melekat pada gambar belum disokong.')
       return true
     }
-    handle(teks,create?'create':'edit',sources,Boolean(mixed))
+    handle(teks,create?'create':'edit',sources,Boolean(mixed),keepCopy)
     return true
   }
   e('plus').addEventListener('click',()=>{if(ensure())menu(e('options').hidden)})
