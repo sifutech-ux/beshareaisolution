@@ -14,6 +14,35 @@
   const styleNames=['klasik','moden','ceria','promosi']
   const fonts={klasik:'Georgia, serif',moden:'system-ui, sans-serif',ceria:'Trebuchet MS, sans-serif',promosi:'Arial Black, system-ui, sans-serif'}
   const imageChange=/\b(?:gabung(?:kan)?|gantikan produk|tukar latar|ubah latar|sunting latar|tukar background|ubah background|sunting background|cerahkan gambar|gelapkan gambar)\b|\b(?:gambar|foto|potret|wajah|pakaian|poster)\b.{0,45}\b(?:nampak|jadi|jadikan|lebih)\s+(?:lebih\s+)?(?:formal|profesional|kemas|cerah|gelap)\b/i
+  // Pull only explicit poster copy out of a combined edit. Quotes describing
+  // products or labels belong to the visual prompt, not to the headline layer.
+  function mixedCopyPlan(raw){
+    const quotes=Array.from(raw.matchAll(/"([^"\n]+)"|“([^”\n]+)”/g))
+    const copy={title:'',sub:'',brief:raw,ambiguous:false}, spans=[]
+    let prevEnd=0
+    for(const q of quotes){
+      const before=raw.slice(prevEnd,q.index)
+      const match=before.match(/(?:\b(?:dan|kemudian)\s+|[,;.\s]*)?(?:\b(?:tambah(?:kan)?|masukkan|letak(?:kan)?|buat(?:kan)?|tulis(?:kan)?|ubah|tukar|ganti)\s+)?\b(subtajuk|subtitle|tajuk|headline|wording|teks|ayat)(?:\s+(?:baharu|ini|berikut))?\s*[:=]?\s*$/i)
+      prevEnd=q.index+q[0].length
+      if(!match)continue
+      const type=/^(?:subtajuk|subtitle)$/i.test(match[1])?'sub':'title'
+      const value=(q[1]??q[2]).trim()
+      if(!value||copy[type]||value.length>100)copy.ambiguous=true
+      copy[type]=value
+      spans.push([q.index-match[0].length,prevEnd])
+    }
+    for(const [start,end] of spans.reverse())copy.brief=copy.brief.slice(0,start)+' '+copy.brief.slice(end)
+    copy.brief=copy.brief.replace(/\s+([,.;])/g,'$1').replace(/\s{2,}/g,' ').trim()
+    if(!spans.length){
+      const bare=raw.replace(/"[^"\n]+"|“[^”\n]+”/g,q=>' '.repeat(q.length))
+      const directive=bare.match(/(?:\b(?:dan|kemudian)\b|[.;,])\s+(?:masukkan|tambah(?:kan)?|letak(?:kan)?|buat(?:kan)?|pilih(?:kan)?|tulis(?:kan)?)\s+(?:wording|teks|ayat|font|tajuk|headline)\b/i)
+      if(quotes.length&&!/\b(?:yang sesuai|ikut kesesuaian|ikut kreativiti|cadangkan|pilihkan)\b/i.test(bare))copy.ambiguous=true
+      if(directive)copy.brief=raw.slice(0,directive.index).trim()
+    }
+    copy.brief=copy.brief.replace(/[,;\s]+$/,'').trim()
+    if(!copy.brief)copy.ambiguous=true
+    return copy
+  }
   function literalWording(raw){
     const clean=raw.replace(/\b(?:subtajuk|subtitle)\s*:?\s*(?:"[^"\n]+"|“[^”\n]+”)/i,'').trim()
     const quote=clean.match(/"([^"\n]+)"|“([^”\n]+)”/)
@@ -242,12 +271,12 @@
     const m=raw.match(/\b(?:subtajuk|subtitle)\s*:?\s*(?:"([^"\n]+)"|“([^”\n]+)”)/i)
     return (m?.[1]??m?.[2]??'').trim()
   }
-  async function renderWording(raw,source,target,id){
-    const exact=literalWording(raw)
-    const newSub=subtitleWording(raw)
-    const retain=stylingOnly.test(raw)||Boolean(newSub&&!exact)
+  async function renderWording(raw,source,target,id,mixedCopy=null){
+    const exact=mixedCopy?mixedCopy.title:literalWording(raw)
+    const newSub=mixedCopy?mixedCopy.sub:subtitleWording(raw)
+    const retain=stylingOnly.test(raw)||Boolean(newSub&&!exact&&!mixedCopy)
     let words=exact||(retain?target?.wording?.words:'')
-    if(newSub&&!exact&&!words)throw Error('Tambah tajuk dahulu, kemudian minta tambah subtajuk.')
+    if(newSub&&!exact&&!words&&!mixedCopy)throw Error('Tambah tajuk dahulu, kemudian minta tambah subtajuk.')
     if(words&&words.length>100)throw Error('Gunakan teks sehingga 100 aksara.')
     const selected=planChoice(raw)
     note(words?'Sedang menyusun tajuk pada gambar…':'Copilot sedang memilih ayat dan gaya tulisan…')
@@ -427,6 +456,8 @@
   }
   async function handle(teks,mode,sources,combined=false){
     if(!ensure())return note('Log masuk untuk menggunakan fungsi gambar.')
+    const mixedCopy=combined?mixedCopyPlan(teks):null
+    if(mixedCopy?.ambiguous)return note('Nyatakan tajuk tepat dalam tanda petik selepas perkataan tajuk. Contoh: tambah tajuk “Set Jimat Premium”. Tiada gambar dihantar.')
     const id=epoch, anchor=keadaan.mesej.at(-1), rid=crypto.randomUUID()
     pending=true;send.setAttribute('aria-busy','true')
     try {
@@ -456,8 +487,7 @@
       }
       if(id!==epoch||!ensure())return
       note('Sedang menyediakan gambar…')
-      const visualBrief=combined?teks.replace(/["“][^"”]+["”]/g,'')
-        .replace(/(?:\bdan\b|\bkemudian\b|[.;])\s+(?:masukkan|tambah(?:kan)?|letak(?:kan)?|buat(?:kan)?|pilih(?:kan)?)\s+(?:wording|teks|ayat|font|tajuk)\b.*$/i,'').trim():teks
+      const visualBrief=mixedCopy?.brief??teks
       const r=await mintaAkaun(api,{method:'POST',badan:{request_id:rid,mode,ratio:'1:1',kind:'product',brief:visualBrief||teks,...media}})
       if(id!==epoch||!ensure())return
       if(access.data?.eligible&&(r.data?.unlimited||Number.isInteger(r.data?.remaining)))quota({eligible:true,remaining:r.data.remaining,unlimited:r.data.unlimited})
@@ -469,7 +499,7 @@
       let titleMissing=false
       if(combined){
         try{
-          const result=await renderWording(teks,blob,{brief:visualBrief},id)
+          const result=await renderWording(teks,blob,{brief:visualBrief},id,mixedCopy)
           if(!result||id!==epoch||!ensure())return
           out=result
         }catch{
