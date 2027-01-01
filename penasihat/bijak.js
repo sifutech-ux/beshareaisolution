@@ -3,7 +3,103 @@ const BeshareBijak = (() => {
   const $ = id => document.getElementById(id)
   let memoryVersion = null, dirty = false, generation = 0, context = null
   let voice = null, voiceGeneration = 0, starting = false
-  const voiceReady = 'Anda boleh bercakap seperti biasa. Copilot akan menjawab dengan suara.'
+  const voiceReady = 'Anda boleh bercakap lagi. Mikrofon sedia.'
+  const voiceMicOptions = { audio: { echoCancellation: true, noiseSuppression: true } }
+  function keepVoiceAudioSession(current) {
+    // On browsers implementing Audio Session, keep capture + playback in one
+    // category. In particular, don't leave the microphone in a playback-only
+    // category when ElevenLabs MP3 starts or finishes.
+    try {
+      const session = navigator.audioSession
+      if (!session) return
+      if (!current.audioSession) current.audioSession = { session, previous: session.type }
+      if (session.type !== 'play-and-record') session.type = 'play-and-record'
+    } catch { /* Audio Session is optional; WebRTC still works without it. */ }
+  }
+  function restoreVoiceAudioSession(current) {
+    try {
+      const saved = current.audioSession
+      // Avoid overwriting an unrelated audio mode that changed meanwhile.
+      if (saved?.session.type === 'play-and-record') saved.session.type = saved.previous || 'auto'
+    } catch {}
+  }
+  function micUnavailable(track) {
+    return Boolean(track && (track.readyState === 'ended' || track.muted || track.enabled === false))
+  }
+  function audioTrack(media) {
+    return media?.getAudioTracks?.()[0] || media?.getTracks?.().find(t => !t.kind || t.kind === 'audio')
+  }
+  function micStatus(current) {
+    if (voice !== current || current.disconnectTimer || current.userSpeaking || current.speech || current.channel?.readyState !== 'open') return
+    keepVoiceAudioSession(current)
+    $('suara-mikrofon').hidden = false
+    if (micUnavailable(current.track)) {
+      $('suara-status').textContent = 'Mikrofon belum sedia. Sedang memulihkan pendengaran…'
+      if (current.autoMicAttempted && !current.micBusy) {
+        $('suara-status').textContent = 'Mikrofon belum sedia. Tekan Sambung mikrofon untuk cuba lagi.'
+      }
+      if (!current.micTimer && !current.micBusy && !current.autoMicAttempted) {
+        // A transient interruption while the device changes audio routes
+        // can resolve itself. Do not create a second paid Realtime session.
+        current.micTimer = setTimeout(() => {
+          current.micTimer = null
+          if (voice !== current || current.speech || current.userSpeaking || document.hidden) return
+          if (micUnavailable(current.track)) void recoverVoiceMicrophone(current, false)
+          else micStatus(current)
+        }, 900)
+      }
+    } else {
+      current.autoMicAttempted = false
+      $('suara-status').textContent = voiceReady
+    }
+  }
+  function observeVoiceMic(current, track) {
+    current.track = track
+    if (!track?.addEventListener) return
+    const onChange = () => {
+      if (voice !== current || current.track !== track) return
+      if (!micUnavailable(track)) {
+        clearTimeout(current.micTimer); current.micTimer = null; current.autoMicAttempted = false
+      }
+      micStatus(current)
+    }
+    for (const type of ['mute', 'unmute', 'ended']) track.addEventListener(type, onChange)
+  }
+  async function recoverVoiceMicrophone(current, force) {
+    if (voice !== current || document.hidden || current.micBusy || current.channel?.readyState !== 'open') return
+    if (!force && !micUnavailable(current.track)) { micStatus(current); return }
+    if (!current.sender?.replaceTrack) {
+      $('suara-status').textContent = 'Mikrofon terganggu. Tamatkan sesi dan mula semula.'
+      return
+    }
+    clearTimeout(current.micTimer); current.micTimer = null
+    current.micBusy = true; current.autoMicAttempted = true
+    const control = $('suara-mikrofon')
+    control.disabled = true
+    $('suara-status').textContent = 'Menyambung semula mikrofon…'
+    let fresh, replaced = false
+    const old = current.media
+    try {
+      keepVoiceAudioSession(current)
+      fresh = await navigator.mediaDevices.getUserMedia(voiceMicOptions)
+      if (voice !== current || document.hidden) return
+      const track = audioTrack(fresh)
+      if (!track || micUnavailable(track)) throw new Error('Mikrofon belum sedia.')
+      await current.sender.replaceTrack(track)
+      if (voice !== current || document.hidden) return
+      replaced = true; current.media = fresh; observeVoiceMic(current, track)
+      old?.getTracks().filter(t => t !== track).forEach(t => t.stop())
+      micStatus(current)
+    } catch {
+      if (voice === current) {
+        $('suara-status').textContent = 'Mikrofon belum dapat dipulihkan. Tekan Sambung mikrofon untuk cuba lagi.'
+        control.hidden = false
+      }
+    } finally {
+      if (!replaced) fresh?.getTracks().forEach(t => t.stop())
+      if (voice === current) { current.micBusy = false; control.disabled = false }
+    }
+  }
   const proposalCache = new Map()
   function button(label, action) {
     const el = document.createElement('button')
@@ -143,6 +239,7 @@ const BeshareBijak = (() => {
       ended: ['SESI TAMAT', 'Sambung bila anda bersedia.'],
       error: ['SAMBUNGAN TERGANGGU', 'Jom cuba sekali lagi.'],
     }
+    if (state !== 'active') $('suara-mikrofon').hidden = true
     const [label, title] = labels[state] || labels.idle
     $('suara-keadaan').textContent = label; $('suara-tajuk').textContent = title
     if (message) $('suara-status').textContent = message
@@ -162,14 +259,18 @@ const BeshareBijak = (() => {
     audio.src = 'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA=='
     audio.play().catch(() => {})
   }
-  function releaseClip(speech) {
+  function releaseClip(speech, finished = false) {
     if (!speech.url) return
     const audio = $('audio-bijak')
     audio.onended = null
     audio.onerror = null
-    audio.pause()
-    audio.removeAttribute('src')
-    audio.load()
+    if (!finished) {
+      audio.pause()
+      audio.removeAttribute('src')
+      audio.load()
+    }
+    // At a normal end, do not reset the media element's audio route just
+    // to load the next clip. The next src replaces it; close clears it.
     URL.revokeObjectURL(speech.url)
     speech.url = null
   }
@@ -185,10 +286,13 @@ const BeshareBijak = (() => {
     $('suara-main').textContent = label
     $('suara-main').hidden = false
     $('suara-status').textContent = message
+    if (voice && micUnavailable(voice.track)) $('suara-mikrofon').hidden = false
   }
   async function playVoiceAudio(current, speech) {
     const url = speech.url
     try {
+      keepVoiceAudioSession(current)
+      $('suara-mikrofon').hidden = true
       await $('audio-bijak').play()
       if (voice === current && current.speech === speech && speech.url === url) {
         $('suara-main').hidden = true
@@ -219,7 +323,7 @@ const BeshareBijak = (() => {
     if (!clip) {
       if (speech.complete) {
         stopVoiceAudio(current)
-        $('suara-status').textContent = voiceReady
+        micStatus(current)
       } else $('suara-status').textContent = 'Copilot sedang menyediakan sambungan jawapan…'
       return
     }
@@ -242,7 +346,7 @@ const BeshareBijak = (() => {
     audio.onerror = () => { if (sameClip()) failed() }
     audio.onended = () => {
       if (!sameClip() || !audio.ended) return
-      releaseClip(speech)
+      releaseClip(speech, true)
       speech.clips.shift()
       speech.busy = false
       void nextVoiceClip(current, speech)
@@ -290,20 +394,27 @@ const BeshareBijak = (() => {
     if (data.type === 'error') {
       if (data.error?.code === 'session_expired') { closeVoice('Sesi suara telah tamat. Anda boleh mulakan sesi baharu.'); return }
       $('suara-status').textContent = 'Permintaan suara terganggu. Anda boleh terus bercakap.'
+      if (!current.speech && current.channel?.readyState === 'open') $('suara-mikrofon').hidden = false
       return
     }
     if (data.type === 'input_audio_buffer.speech_started') {
       current.userSpeaking = true
+      $('suara-mikrofon').hidden = true
+      clearTimeout(current.micTimer); current.micTimer = null
       current.reply = null
       stopVoiceAudio(current)
       $('suara-status').textContent = 'Copilot sedang mendengar…'
     } else if (data.type === 'input_audio_buffer.speech_stopped') {
       current.userSpeaking = false
+      $('suara-status').textContent = 'Memproses soalan anda…'
+    } else if (data.type === 'conversation.item.input_audio_transcription.failed') {
+      $('suara-status').textContent = 'Soalan belum dapat ditranskrip. Cuba ulang atau tekan Sambung mikrofon.'
+      $('suara-mikrofon').hidden = false
     } else if (data.type === 'conversation.item.input_audio_transcription.completed') {
       const transcript = typeof data.transcript === 'string' && data.transcript.trim()
       const id = data.item_id || data.event_id
-      if (!transcript || current.seen.has(id)) return
-      current.seen.add(id)
+      if (!transcript || (id && current.seen.has(id))) return
+      if (id) current.seen.add(id)
       appendVoiceTurn(current, true, transcript)
     } else if (data.type === 'response.created' && !current.userSpeaking && data.response?.id) {
       current.reply = { id: data.response.id, parts: new Map(), prefix: '', delta: '' }
@@ -327,7 +438,7 @@ const BeshareBijak = (() => {
       const transcript = (finalParts.length ? finalParts : [...reply.parts.values()]).join('\n').trim()
       if (data.response.status !== 'completed' || !transcript) {
         if (reply.speech) stopVoiceAudio(current)
-        if (!current.userSpeaking) $('suara-status').textContent = voiceReady
+        if (!current.userSpeaking) micStatus(current)
         return
       }
       appendVoiceTurn(current, false, transcript)
@@ -344,15 +455,20 @@ const BeshareBijak = (() => {
     const current = voice; voice = null
     if (current) {
       if (!suppressSummary && current.owner === akaunId) BeshareHasil.offerVoice(current.entries, state === 'error')
-      current.abort?.abort(); clearTimeout(current.timer); clearTimeout(current.disconnectTimer)
+      current.abort?.abort(); clearTimeout(current.timer); clearTimeout(current.disconnectTimer); clearTimeout(current.micTimer)
       current.media?.getTracks().forEach(t => t.stop()); current.channel?.close(); current.peer?.close()
       stopVoiceAudio(current)
+      const audio = $('audio-bijak')
+      // Also clear the last naturally ended clip/priming source.
+      if (audio.getAttribute?.('src')) { audio.pause(); audio.removeAttribute('src'); audio.load() }
+      restoreVoiceAudioSession(current)
       if (current.id) fetch(`${NASIHAT}/api/copilot/suara`, { method: 'POST', headers: current.headers,
         body: JSON.stringify({ henti: current.id }), keepalive: true }).catch(() => {})
     }
     $('suara-mula').disabled = false; $('suara-mula').hidden = false
     if (document.activeElement === $('suara-henti')) $('suara-mula').focus()
     $('suara-henti').disabled = true; $('suara-henti').hidden = true; $('suara-main').hidden = true
+    $('suara-mikrofon').hidden = true; $('suara-mikrofon').disabled = false
     voiceState(state, message)
   }
   async function startVoice() {
@@ -367,14 +483,21 @@ const BeshareBijak = (() => {
     const current = { owner, entries: [], seen: new Set(), headers: kepalaAkaun(), abort: new AbortController() }; voice = current
     const alive = () => seq === voiceGeneration && owner === akaunId && voice === current
     try {
+      keepVoiceAudioSession(current)
       enableVoicePlayback()
-      const media = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+      const media = await navigator.mediaDevices.getUserMedia(voiceMicOptions)
       if (!alive()) { media.getTracks().forEach(t => t.stop()); return }
       current.media = media
       const peer = new RTCPeerConnection(); current.peer = peer
-      media.getTracks().forEach(track => peer.addTrack(track, media))
+      const mic = audioTrack(media)
+      media.getTracks().forEach(track => {
+        const sender = peer.addTrack(track, media)
+        if (track === mic) current.sender = sender
+      })
+      observeVoiceMic(current, mic)
+      keepVoiceAudioSession(current)
       const channel = peer.createDataChannel('oai-events'); current.channel = channel
-      channel.addEventListener('open', () => { if (alive()) voiceState('active', voiceReady) })
+      channel.addEventListener('open', () => { if (alive()) { voiceState('active', voiceReady); micStatus(current) } })
       channel.addEventListener('message', event => {
         if (!alive()) return
         let data; try { data = JSON.parse(event.data) } catch { return }
@@ -398,6 +521,7 @@ const BeshareBijak = (() => {
           if (channel.readyState === 'open') {
             const restore = $('suara-status').textContent === 'Rangkaian terganggu seketika. Sedang menyambung semula…'
             voiceState('active', restore ? current.statusBeforeDisconnect || voiceReady : undefined)
+            micStatus(current)
           }
         }
       })
@@ -438,6 +562,11 @@ const BeshareBijak = (() => {
     $('suara-panel').addEventListener('click', event => { if (backdropDown && event.target === $('suara-panel')) closeVoicePanel(); backdropDown = false })
     $('suara-mula').addEventListener('click', startVoice)
     $('suara-henti').addEventListener('click', () => closeVoice())
+    $('suara-mikrofon').addEventListener('click', () => {
+      const current = voice
+      if (!current) return
+      void recoverVoiceMicrophone(current, true)
+    })
     $('suara-main').addEventListener('click', () => {
       const current = voice
       const speech = current?.speech
