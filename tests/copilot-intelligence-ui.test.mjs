@@ -7,7 +7,7 @@ const speech = { audioProvider: 'elevenlabs', mime: 'audio/mpeg', audio: 'YXVkaW
 const flush = () => new Promise(resolve => setImmediate(resolve))
 
 function harness({ micFail = false, fetchFail = false, deferMic = false, playFail = false,
-  liveProvider = 'elevenlabs', synth = async () => speech } = {}) {
+  liveProvider = 'elevenlabs', micRecoveryFail = false, deferRecovery = false, synth = async () => speech } = {}) {
   const effects = { primed: 0, played: 0, paused: 0, revoked: 0, reviewed: null }
   class Element {
     constructor() { this.children = []; this.listeners = {}; this.dataset = {}; this.classList = { add() {} }; this.disabled = false; this.value = ''; this.textContent = ''; this.isConnected = true; this.open = false }
@@ -24,20 +24,39 @@ function harness({ micFail = false, fetchFail = false, deferMic = false, playFai
     pause() { effects.paused++ } removeAttribute(name) { delete this[name] } load() {}
   }
   const nodes = new Map(), get = id => { if (!nodes.has(id)) nodes.set(id, new Element()); return nodes.get(id) }
-  const tracks = [{ stopped: false, stop() { this.stopped = true } }]
-  const media = { getTracks: () => tracks }
-  let resolveMic, peer, token = 'fixture-token', micRequests = 0
+  const tracks = []
+  function makeMedia() {
+    const track = new Element()
+    Object.assign(track, { kind: 'audio', readyState: 'live', muted: false, enabled: true, stopped: false,
+      stop() { this.stopped = true; this.readyState = 'ended' } })
+    tracks.push(track)
+    return { getTracks: () => [track], getAudioTracks: () => [track] }
+  }
+  const media = makeMedia()
+  let resolveMic, resolveRecovery, peer, token = 'fixture-token', micRequests = 0
   const requests = [], timers = new Set()
   class Peer extends Element {
     constructor() { super(); peer = this }
-    addTrack() {} createDataChannel() { this.channel = new Element(); return this.channel }
+    addTrack(track) {
+      this.sender = { track, replaced: 0, async replaceTrack(newTrack) { this.track = newTrack; this.replaced++ } }
+      return this.sender
+    }
+    createDataChannel() { this.channel = new Element(); this.channel.readyState = 'connecting'; return this.channel }
     async createOffer() { return { sdp: 'v=0\r\nfixture' } }
-    async setLocalDescription() {} async setRemoteDescription(data) { this.remote = data }
+    async setLocalDescription() {} async setRemoteDescription(data) { this.remote = data; this.channel.readyState = 'open' }
   }
   const sandbox = { document: { getElementById: get, createElement: () => new Element(), addEventListener() {} },
     window: { RTCPeerConnection: Peer, addEventListener() {} }, RTCPeerConnection: Peer,
-    navigator: { mediaDevices: { getUserMedia: () => { micRequests++; return micFail ? Promise.reject(Object.assign(new Error(), { name: 'NotAllowedError' }))
-      : deferMic ? new Promise(resolve => { resolveMic = resolve }) : Promise.resolve(media) } }, clipboard: { writeText: async () => {} } },
+    navigator: { audioSession: { type: 'auto' }, mediaDevices: { getUserMedia: () => {
+      micRequests++
+      if (micRequests > 1) {
+        if (micRecoveryFail) return Promise.reject(new Error('not available'))
+        if (deferRecovery) return new Promise(resolve => { resolveRecovery = resolve })
+        return Promise.resolve(makeMedia())
+      }
+      return micFail ? Promise.reject(Object.assign(new Error(), { name: 'NotAllowedError' }))
+        : deferMic ? new Promise(resolve => { resolveMic = resolve }) : Promise.resolve(media)
+    } }, clipboard: { writeText: async () => {} } },
     AbortController, queueMicrotask, setTimeout: fn => { timers.add(fn); return fn }, clearTimeout: fn => timers.delete(fn),
     atob, Uint8Array, Blob, URL: { createObjectURL: () => 'blob:demo', revokeObjectURL: () => effects.revoked++ },
     sesiAkaun: () => ({ token }), akaunId: 'a'.repeat(32), keadaan: { nama: 'Fixture' }, sibuk: false,
@@ -61,7 +80,7 @@ function harness({ micFail = false, fetchFail = false, deferMic = false, playFai
     emit({ type: 'response.done', response: { id, status } })
   }
   return { api: sandbox.api, get, tracks, requests, timers, sandbox, effects, emit, reply, peer: () => peer,
-    micRequests: () => micRequests, releaseMic: () => resolveMic(media) }
+    micRequests: () => micRequests, releaseMic: () => resolveMic(media), releaseRecovery: () => resolveRecovery(makeMedia()) }
 }
 
 test('voice opens via authenticated SDP, transcript stays in screen and stop closes every track', async () => {
@@ -297,4 +316,83 @@ test('a cancelled long response discards preloaded audio and never speaks a late
   complete(speech); await flush()
   assert.equal(h.effects.played, 0)
   assert.equal(h.get('suara-transkrip').children.length, 0)
+})
+
+function endClip(h) {
+  const audio = h.get('audio-bijak')
+  audio.ended = true; audio.onended?.(); audio.ended = false
+}
+function userTurn(h, id, words) {
+  h.emit({ type: 'input_audio_buffer.speech_started' })
+  h.emit({ type: 'input_audio_buffer.speech_stopped' })
+  h.emit({ type: 'conversation.item.input_audio_transcription.completed', item_id: id, transcript: words })
+}
+
+test('three spoken turns in one Realtime connection, no unnecessary mic retry', async () => {
+  const h = harness(); h.api.init(); await h.api.startVoice()
+  h.peer().channel.emit('open')
+  assert.equal(h.sandbox.navigator.audioSession.type, 'play-and-record')
+  for (let i = 1; i <= 3; i++) {
+    userTurn(h, 'u'+i, 'Soalan '+i); h.reply('a'+i); await flush(); endClip(h); await flush()
+    assert.match(h.get('suara-status').textContent, /Anda boleh bercakap/)
+    assert.equal(h.get('suara-transkrip').children.length, i * 2)
+  }
+  assert.equal(h.micRequests(), 1)
+  assert.equal(h.requests.filter(r => r.url.endsWith('/api/copilot/suara')).length, 1)
+  h.api.closeVoice()
+  assert.equal(h.sandbox.navigator.audioSession.type, 'auto')
+  assert.ok(h.tracks[0].stopped)
+})
+
+test('microphone muted by playback is restored on the same sender before a second question', async () => {
+  const h = harness(); h.api.init(); await h.api.startVoice(); h.peer().channel.emit('open')
+  userTurn(h, 'first', 'Soalan pertama?'); h.reply('a1'); await flush()
+  h.tracks[0].muted = true; h.tracks[0].emit('mute')
+  assert.equal(h.micRequests(), 1) // wait until playback ends
+  endClip(h); await flush()
+  assert.match(h.get('suara-status').textContent, /Mikrofon belum sedia/)
+  const recoveryTimer = [...h.timers].at(-1); h.timers.delete(recoveryTimer); recoveryTimer(); await flush()
+  assert.equal(h.micRequests(), 2)
+  assert.ok(h.tracks[0].stopped); assert.equal(h.peer().sender.track, h.tracks[1]); assert.equal(h.peer().sender.replaced, 1)
+  assert.equal(h.requests.filter(r => r.url.endsWith('/api/copilot/suara')).length, 1)
+  userTurn(h, 'second', 'Soalan kedua?'); h.reply('a2'); await flush(); endClip(h); await flush()
+  assert.equal(h.get('suara-transkrip').children.length, 4)
+  assert.equal(h.effects.played, 2); h.api.closeVoice()
+  assert.ok(h.tracks[1].stopped)
+})
+
+test('manual microphone reconnect works without new paid connection when input appears healthy but silent', async () => {
+  const h = harness(); h.api.init(); await h.api.startVoice(); h.peer().channel.emit('open')
+  userTurn(h, 'first', 'Soalan pertama'); h.reply('a1'); await flush(); endClip(h); await flush()
+  assert.equal(h.get('suara-mikrofon').hidden, false)
+  h.get('suara-mikrofon').emit('click'); await flush()
+  assert.equal(h.micRequests(), 2); assert.equal(h.peer().sender.replaced, 1)
+  assert.equal(h.requests.filter(r => r.url.endsWith('/api/copilot/suara')).length, 1)
+  h.api.closeVoice()
+})
+
+test('failed recovery offers deliberate retry and does not loop on a muted track', async () => {
+  const h = harness({ micRecoveryFail: true }); h.api.init(); await h.api.startVoice(); h.peer().channel.emit('open')
+  h.tracks[0].muted = true; h.tracks[0].emit('mute')
+  const timer = [...h.timers].at(-1); h.timers.delete(timer); timer(); await flush()
+  assert.equal(h.micRequests(), 2); assert.match(h.get('suara-status').textContent, /Tekan Sambung mikrofon/)
+  h.tracks[0].emit('mute'); await flush(); assert.equal(h.timers.size, 1)
+  h.api.closeVoice()
+})
+
+test('hanging up while microphone reconnect awaits permission stops the late stream', async () => {
+  const h = harness({ deferRecovery: true }); h.api.init(); await h.api.startVoice(); h.peer().channel.emit('open')
+  h.get('suara-mikrofon').emit('click')
+  h.api.closeVoice(); h.releaseRecovery(); await flush()
+  assert.ok(h.tracks[0].stopped); assert.ok(h.tracks[1].stopped); assert.equal(h.peer().sender.replaced, 0)
+  assert.equal(h.get('suara-mikrofon').hidden, true)
+})
+
+test('a transcription without optional ID does not cause subsequent turns to vanish', async () => {
+  const h = harness(); await h.api.startVoice()
+  for (const transcript of ['satu', 'dua']) h.emit({ type:'conversation.item.input_audio_transcription.completed', transcript })
+  assert.equal(h.get('suara-transkrip').children.length, 2)
+  h.emit({ type:'conversation.item.input_audio_transcription.failed' })
+  assert.match(h.get('suara-status').textContent,/Cuba ulang/)
+  h.api.closeVoice()
 })
